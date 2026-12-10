@@ -42,3 +42,11 @@ def test_alertas():
     niveles = [n for n, _ in dc.alertas(ok, nc)]
     assert "warning" in niveles           # sin clasificar + duplicados
     assert dc.alertas([], [])[0][0] == "info"
+
+
+def test_guardar_reglas_valida(tmp_path, monkeypatch):
+    monkeypatch.setattr(dc, "RUTA_REGLAS", str(tmp_path / "r.json"))
+    assert dc.guardar_reglas([{"banco": "", "contiene": ["A"], "destino": "EDENRED"}], []) == []
+    assert dc.guardar_reglas([{"banco": "", "contiene": [], "destino": "NADA"}], [])   # hay problemas
+    assert dc.probar("BANORTE", "XX A YY")[1] == "EDENRED"
+    dc._cache["mtime"] = None

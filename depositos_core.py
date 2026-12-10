@@ -255,3 +255,37 @@ def alertas(ok, sin_clasificar):
     if not out:
         out.append(("info", "Sin alertas: todos los depósitos se clasificaron y no hay duplicados."))
     return out
+
+
+DESTINOS = list(DESTINO_REF.values())
+BANCOS = ["BANORTE", "BBVA", "INBURSA"]
+
+
+def guardar_reglas(reglas, ignorar):
+    """Valida y guarda reglas_depositos.json. Devuelve la lista de problemas (vacía si todo bien)."""
+    problemas = []
+    for i, r in enumerate(reglas, 1):
+        if not r.get("contiene"):
+            problemas.append(f"Regla {i}: falta el texto que debe contener.")
+        if str(r.get("destino", "")).upper() not in _DESTINO_A_COL:
+            problemas.append(f"Regla {i}: destino no válido ({r.get('destino')}).")
+        if r.get("banco") and str(r["banco"]).upper() not in BANCOS:
+            problemas.append(f"Regla {i}: banco no válido ({r.get('banco')}).")
+    for i, r in enumerate(ignorar, 1):
+        if not r.get("contiene"):
+            problemas.append(f"Ignorar {i}: falta el texto que debe contener.")
+    if problemas:
+        return problemas
+    with open(RUTA_REGLAS, "w", encoding="utf-8") as f:
+        json.dump({"reglas": reglas, "ignorar": ignorar}, f, ensure_ascii=False, indent=2)
+    _cache["mtime"] = None
+    return []
+
+
+def probar(banco, desc):
+    """Devuelve (origen, destino_texto) para mostrar cómo se clasificaría un depósito."""
+    u = regla_usuario(banco, desc)
+    if u:
+        return ("regla tuya", "IGNORADO (no va en la póliza)" if u[0] == "IGNORAR" else DESTINO_REF.get(u[1], ""))
+    col = {"BBVA": clasificar_bbva, "BANORTE": clasificar_banorte, "INBURSA": clasificar_inbursa}[banco](desc, 0)
+    return ("reglas del programa", DESTINO_REF.get(col, "SIN CLASIFICAR") if col else "SIN CLASIFICAR")

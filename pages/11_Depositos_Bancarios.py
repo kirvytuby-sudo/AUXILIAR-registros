@@ -321,17 +321,17 @@ def generar_excel(registros: list, plantilla=None) -> bytes:
     F_ADMIN   = PatternFill("solid", fgColor="1E293B")
     F_GRAY2   = PatternFill("solid", fgColor="1E293B")
     # Fondos de fila — cian eléctrico claro por banco
-    F_BBVA_1  = PatternFill("solid", fgColor="E0F7FA")  # cyan-50  — BBVA impar
-    F_BBVA_2  = PatternFill("solid", fgColor="B2EBF2")  # cyan-100 — BBVA par
-    F_BNT_1   = PatternFill("solid", fgColor="E0FBFF")  # cian eléctrico muy claro — BANORTE impar
-    F_BNT_2   = PatternFill("solid", fgColor="C7F2FA")  # cian eléctrico suave     — BANORTE par
-    F_INB_1   = PatternFill("solid", fgColor="E3F8FC")  # cian-sky claro — INBURSA impar
-    F_INB_2   = PatternFill("solid", fgColor="BAE6FD")  # sky-200        — INBURSA par
+    F_BBVA_1  = PatternFill("solid", fgColor="FFFFFF")  # fila impar
+    F_BBVA_2  = PatternFill("solid", fgColor="F3F8FE")  # fila par (azul muy claro)
+    F_BNT_1   = PatternFill("solid", fgColor="FFFFFF")
+    F_BNT_2   = PatternFill("solid", fgColor="F3F8FE")
+    F_INB_1   = PatternFill("solid", fgColor="FFFFFF")
+    F_INB_2   = PatternFill("solid", fgColor="F3F8FE")
     F_NONE    = PatternFill(fill_type=None)
 
-    _S = Side(style="thin", color="999999")
+    _S = Side(style="thin", color="DCE8F7")
     BORDER = Border(left=_S, right=_S, top=_S, bottom=_S)
-    _SH = Side(style="medium", color="FFFFFF")
+    _SH = Side(style="thin", color="8DB6E8")
     BORDER_H = Border(left=_SH, right=_SH, top=_SH, bottom=_SH)
 
     def fnt(bold=False, color="000000", size=None, italic=False):
@@ -369,23 +369,23 @@ def generar_excel(registros: list, plantilla=None) -> bytes:
     ]
     # Col semántico → color header de abono
     _SEM_FILL = {
-        12: PatternFill("solid", fgColor="075985"),  # AMEX — sky-800
-        13: PatternFill("solid", fgColor="0369A1"),  # EFECTIVALE — sky-700
-        14: PatternFill("solid", fgColor="0284C7"),  # EDENRED — sky-600
-        15: PatternFill("solid", fgColor="0891B2"),  # CAJA — cyan-600
-        16: PatternFill("solid", fgColor="0E7490"),  # GASNGO/BANORTE — cyan-700
-        17: PatternFill("solid", fgColor="155E75"),  # SHELL/ICIGAS — cyan-800
-        18: PatternFill("solid", fgColor="1D4ED8"),  # BBVA — blue-700
-        19: PatternFill("solid", fgColor="0C4A6E"),  # INBURSA — sky-900
-        20: PatternFill("solid", fgColor="065F46"),  # PLUXEE — emerald-900 (distintivo)
+        12: PatternFill("solid", fgColor="A9CBF2"),
+        13: PatternFill("solid", fgColor="A9CBF2"),
+        14: PatternFill("solid", fgColor="A9CBF2"),
+        15: PatternFill("solid", fgColor="A9CBF2"),
+        16: PatternFill("solid", fgColor="A9CBF2"),
+        17: PatternFill("solid", fgColor="A9CBF2"),
+        18: PatternFill("solid", fgColor="A9CBF2"),
+        19: PatternFill("solid", fgColor="A9CBF2"),
+        20: PatternFill("solid", fgColor="A9CBF2"),
     }
-    _DEFAULT_AB_FILL = PatternFill("solid", fgColor="0369A1")
+    _DEFAULT_AB_FILL = PatternFill("solid", fgColor="A9CBF2")
 
     # Cargo banco → (fill header, color texto datos) — familia cian eléctrico
     _CARGO_STYLE = {
-        "BANORTE": (PatternFill("solid", fgColor="0E7490"), "06B6D4"),  # cyan-700/500
-        "BBVA":    (PatternFill("solid", fgColor="1D4ED8"), "60A5FA"),  # blue-700/400
-        "INBURSA": (PatternFill("solid", fgColor="075985"), "38BDF8"),  # sky-800/400
+        "BANORTE": (PatternFill("solid", fgColor="8DB6E8"), "1E3A8A"),
+        "BBVA":    (PatternFill("solid", fgColor="8DB6E8"), "1E3A8A"),
+        "INBURSA": (PatternFill("solid", fgColor="8DB6E8"), "1E3A8A"),
     }
 
     # ── Construir listas 100 % desde CUENTAS ─────────────────────────────────────
@@ -498,26 +498,26 @@ def generar_excel(registros: list, plantilla=None) -> bytes:
     cargos_col_map  = {_c2["banco"]: _c2["col"] for _c2 in cargos_list}
 
     # ── Fills de color ────────────────────────────────────────────────────────────
-    F_META_HDR = PatternFill("solid", fgColor="0369A1")   # sky-700  — headers meta (fila 3)
-    F_TOT_CARG = PatternFill("solid", fgColor="0284C7")   # sky-600  — TOTAL CARGOS
-    F_TOT_ABON = PatternFill("solid", fgColor="0891B2")   # cyan-600 — TOTAL ABONOS
-    F_DIFF_HDR = PatternFill("solid", fgColor="0E7490")   # cyan-700 — DIFERENCIA
-    F_F1_BG    = PatternFill("solid", fgColor="0C4A6E")   # sky-900  — fila 1 numeración
-    F_CTA_BG   = PatternFill("solid", fgColor="155E75")   # cyan-800 — fila 2 cuentas
+    F_META_HDR = PatternFill("solid", fgColor="A9CBF2")   # sky-700  — headers meta (fila 3)
+    F_TOT_CARG = PatternFill("solid", fgColor="8DB6E8")   # sky-600  — TOTAL CARGOS
+    F_TOT_ABON = PatternFill("solid", fgColor="F9A8D4")   # cyan-600 — TOTAL ABONOS
+    F_DIFF_HDR = PatternFill("solid", fgColor="8DB6E8")   # cyan-700 — DIFERENCIA
+    F_F1_BG    = PatternFill("solid", fgColor="EAF3FD")   # sky-900  — fila 1 numeración
+    F_CTA_BG   = PatternFill("solid", fgColor="CFE3FA")   # cyan-800 — fila 2 cuentas
 
     # ── Fila 1: numeración — todas las celdas con color ───────────────────────────
-    _f1_fnt = fnt(color="BAE6FD", size=8)        # texto cian claro
-    _f1_fnt_meta = fnt(color="7DD3FC", size=8)   # ligeramente más brillante en cols meta
+    _f1_fnt = fnt(color="475569", size=8)        # texto cian claro
+    _f1_fnt_meta = fnt(color="475569", size=8)   # ligeramente más brillante en cols meta
     for _idx in range(N_COLS):
         _col1 = _idx + 1
         # Cols meta (1-8): fondo un tono más oscuro para distinguir
-        _f1_fill = PatternFill("solid", fgColor="0C4A6E") if _col1 <= 8 else PatternFill("solid", fgColor="0E7490")
+        _f1_fill = F_F1_BG
         set_cell(ws, 1, _col1, value=_idx,
                  font=_f1_fnt, fill=_f1_fill, align=A_CTR)
 
     # ── Fila 2: N° de cuentas — todas las celdas con color ────────────────────────
-    fnt_cta     = fnt(bold=False, color="E0F7FA", size=8, italic=True)
-    fnt_cta_emp = fnt(bold=False, color="BAE6FD", size=8, italic=True)  # celdas vacías
+    fnt_cta     = fnt(bold=True, color="1E3A8A", size=8, italic=False)
+    fnt_cta_emp = fnt(bold=False, color="1E3A8A", size=8, italic=True)  # celdas vacías
     # Rellenar TODAS las celdas de fila 2 con el fondo base
     for _ci2 in range(1, N_COLS + 1):
         set_cell(ws, 2, _ci2, value=None, font=fnt_cta_emp, fill=F_CTA_BG, align=A_CTR)
@@ -530,7 +530,7 @@ def generar_excel(registros: list, plantilla=None) -> bytes:
                  font=fnt_cta, fill=F_CTA_BG, align=A_CTR, border=BORDER)
 
     # ── Fila 3: encabezados ───────────────────────────────────────────────────────
-    fnt_h = lambda: fnt(bold=True, color="FFFFFF", size=9)
+    fnt_h = lambda: fnt(bold=True, color="0F2A52", size=9)
     for _col, _lbl in [(1,"TIPO"),(2,"FECHA"),(3,"REFERENCIA"),(4,"CONCEPTO"),
                        (5,"ERROR"),(6,"UIDD"),(7,"NÚM\nPÓLIZA"),(8,"PROCESADO")]:
         set_cell(ws, 3, _col, value=_lbl, font=fnt_h(), fill=F_META_HDR,
@@ -547,7 +547,7 @@ def generar_excel(registros: list, plantilla=None) -> bytes:
         set_cell(ws, 3, _ab["col"], value=_ab["nombre"],
                  font=fnt_h(), fill=_fh, align=A_CTR_W, border=BORDER_H)
     set_cell(ws, 3, COL_TOT_ABONOS, value="TOTAL\nABONOS",
-             font=fnt_h(), fill=F_TOT_ABON, align=A_CTR_W, border=BORDER_H)
+             font=fnt(bold=True, color="500724", size=9), fill=F_TOT_ABON, align=A_CTR_W, border=BORDER_H)
     set_cell(ws, 3, COL_DIFERENCIA, value="DIFERENCIA",
              font=fnt_h(), fill=F_DIFF_HDR, align=A_CTR_W, border=BORDER_H)
 
@@ -569,7 +569,7 @@ def generar_excel(registros: list, plantilla=None) -> bytes:
         "INBURSA": (F_INB_1,  F_INB_2),
         "BANORTE": (F_BNT_1,  F_BNT_2),
     }
-    BANCO_COLOR = {"BBVA": "1D4ED8", "BANORTE": "4338CA", "INBURSA": "0369A1"}
+    BANCO_COLOR = {"BBVA": "1E3A8A", "BANORTE": "1E3A8A", "INBURSA": "1E3A8A"}
 
     fila_num    = 4
     _row_parity = 0
@@ -640,13 +640,37 @@ def generar_excel(registros: list, plantilla=None) -> bytes:
         _cL = get_column_letter(COL_TOT_CARGOS)
         _cU = get_column_letter(COL_TOT_ABONOS)
         _cd = ws.cell(row=fila_num, column=COL_DIFERENCIA)
-        _cd.number_format = FMT_NUM
+        _cd.number_format = '[Red]#,##0.00;[Red]-#,##0.00;"-"'
         _cd.value     = f"={_cL}{fila_num}-{_cU}{fila_num}"
-        _cd.font      = fnt(bold=True, color="4C1D95")
+        _cd.font      = fnt(bold=True, color="047857")
         _cd.fill      = fill_row; _cd.border = BORDER
         _cd.alignment = A_RIGHT
         ws.row_dimensions[fila_num].height = 18
         fila_num += 1
+
+    # ── Fila de TOTALES ───────────────────────────────────────────────────────────
+    if fila_num > 4:
+        _F_TOT = PatternFill("solid", fgColor="FDF2F8")
+        _S_TOT = Side(style="medium", color="DB2777")
+        _B_TOT = Border(left=_S, right=_S, top=_S_TOT, bottom=_S)
+        for _ct in range(1, N_COLS + 1):
+            set_cell(ws, fila_num, _ct, value=None, font=fnt(bold=True, color="0F2A52"),
+                     fill=_F_TOT, align=A_RIGHT, border=_B_TOT)
+        ws.cell(row=fila_num, column=3).value = "TOTALES"
+        ws.cell(row=fila_num, column=3).alignment = A_LEFT
+        _sum_cols = [_c["col"] for _c in cargos_list] + [COL_TOT_CARGOS] + \
+                    [_a["col"] for _a in abonos_efectivos] + [COL_TOT_ABONOS]
+        for _ct in _sum_cols:
+            _L = get_column_letter(_ct)
+            _cc = ws.cell(row=fila_num, column=_ct)
+            _cc.number_format = FMT_NUM
+            _cc.value = f"=SUM({_L}4:{_L}{fila_num-1})"
+        _cL2 = get_column_letter(COL_TOT_CARGOS); _cU2 = get_column_letter(COL_TOT_ABONOS)
+        _cdt = ws.cell(row=fila_num, column=COL_DIFERENCIA)
+        _cdt.number_format = '[Red]#,##0.00;[Red]-#,##0.00;"-"'
+        _cdt.value = f"={_cL2}{fila_num}-{_cU2}{fila_num}"
+        _cdt.font = fnt(bold=True, color="047857")
+        ws.row_dimensions[fila_num].height = 20
 
     # ── Anchos de columna ─────────────────────────────────────────────────────────
     for _cn, _w in {1:5.0, 2:13.0, 3:38.0, 4:28.0,

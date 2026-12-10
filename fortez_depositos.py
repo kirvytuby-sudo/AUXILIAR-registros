@@ -79,12 +79,12 @@ def _clasificar(desc: str, abonos: list):
     return None
 
 # ── Estilos ───────────────────────────────────────────────────────────────────
-_AZUL_OSC  = "1E3A8A"
-_AZUL_MED  = "2563EB"
-_AZUL_CLAR = "DBEAFE"
+_AZUL_OSC  = "8DB6E8"
+_AZUL_MED  = "A9CBF2"
+_AZUL_CLAR = "CFE3FA"
 _VERDE_CLAR = "D1FAE5"
 _NARANJA_CLR = "FEF3C7"
-_GRIS_CLR   = "F3F4F6"
+_GRIS_CLR   = "F3F8FE"
 _BLANCO     = "FFFFFF"
 _ROJO       = "DC2626"
 
@@ -94,7 +94,7 @@ def _font(bold=False, color="000000", sz=10):
 def _align(h="center", v="center", wrap=True):
     return Alignment(horizontal=h, vertical=v, wrap_text=wrap)
 def _border():
-    s = Side(style="thin", color="CCCCCC")
+    s = Side(style="thin", color="DCE8F7")
     return Border(left=s, right=s, top=s, bottom=s)
 
 def _fmt_num(ws, r, c, val):
@@ -174,8 +174,8 @@ def generar_poliza_fortez(
     for c in range(1, TOTAL_COLS + 1):
         cell = ws.cell(1, c)
         cell.value = c - 1
-        cell.font = _font(bold=True, color=_BLANCO, sz=9)
-        cell.fill = _fill(_AZUL_OSC)
+        cell.font = _font(color="475569", sz=8)
+        cell.fill = _fill("EAF3FD")
         cell.alignment = _align()
         cell.border = _border()
 
@@ -183,18 +183,18 @@ def generar_poliza_fortez(
     for c in range(1, TOTAL_COLS + 1):
         cell = ws.cell(2, c)
         cell.border = _border()
-        cell.font = _font(bold=True, sz=9)
+        cell.font = _font(bold=True, color="1E3A8A", sz=9)
         cell.alignment = _align()
         if C_CARGO_0 <= c <= C_CARGO_0 + nc - 1:
             cell.value = cargos_activos[c - C_CARGO_0]["num"]
             cell.fill = _fill(_AZUL_CLAR)
         elif C_TOTAL_C == c:
-            cell.fill = _fill(_NARANJA_CLR)
+            cell.fill = _fill("EAF3FD")
         elif C_ABONO_0 <= c <= C_ABONO_0 + na - 1:
             cell.value = abonos_activos[c - C_ABONO_0]["num"]
-            cell.fill = _fill(_VERDE_CLAR)
+            cell.fill = _fill(_AZUL_CLAR)
         elif C_TOTAL_A == c:
-            cell.fill = _fill(_NARANJA_CLR)
+            cell.fill = _fill("EAF3FD")
         else:
             cell.fill = _fill(_GRIS_CLR)
 
@@ -204,32 +204,32 @@ def generar_poliza_fortez(
     for c, h in enumerate(hdrs_fijo, start=1):
         cell = ws.cell(3, c)
         cell.value = h
-        cell.font = _font(bold=True, color=_BLANCO, sz=9)
+        cell.font = _font(bold=True, color="0F2A52", sz=9)
         cell.fill = _fill(_AZUL_MED)
         cell.alignment = _align(wrap=True)
         cell.border = _border()
     for c in range(C_CARGO_0, C_CARGO_0 + nc):
         cell = ws.cell(3, c)
         cell.value = cargos_activos[c - C_CARGO_0]["banco"]
-        cell.font = _font(bold=True, sz=9)
-        cell.fill = _fill(_AZUL_CLAR)
+        cell.font = _font(bold=True, color="0F2A52", sz=9)
+        cell.fill = _fill(_AZUL_OSC)
         cell.alignment = _align(wrap=True)
         cell.border = _border()
     cell = ws.cell(3, C_TOTAL_C)
-    cell.value = "TOTAL CARGOS"; cell.font = _font(bold=True, sz=9)
-    cell.fill = _fill(_NARANJA_CLR); cell.alignment = _align(wrap=True); cell.border = _border()
+    cell.value = "TOTAL CARGOS"; cell.font = _font(bold=True, color="0F2A52", sz=9)
+    cell.fill = _fill(_AZUL_OSC); cell.alignment = _align(wrap=True); cell.border = _border()
     for c in range(C_ABONO_0, C_ABONO_0 + na):
         cell = ws.cell(3, c)
         cell.value = abonos_activos[c - C_ABONO_0]["nombre"]
-        cell.font = _font(bold=True, sz=9)
-        cell.fill = _fill(_VERDE_CLAR)
+        cell.font = _font(bold=True, color="0F2A52", sz=9)
+        cell.fill = _fill(_AZUL_MED)
         cell.alignment = _align(wrap=True)
         cell.border = _border()
     cell = ws.cell(3, C_TOTAL_A)
-    cell.value = "TOTAL ABONOS"; cell.font = _font(bold=True, sz=9)
-    cell.fill = _fill(_NARANJA_CLR); cell.alignment = _align(wrap=True); cell.border = _border()
+    cell.value = "TOTAL ABONOS"; cell.font = _font(bold=True, color="500724", sz=9)
+    cell.fill = _fill("F9A8D4"); cell.alignment = _align(wrap=True); cell.border = _border()
     cell = ws.cell(3, C_CONC_F)
-    cell.value = "CONCILIACION"; cell.font = _font(bold=True, color=_BLANCO, sz=9)
+    cell.value = "CONCILIACION"; cell.font = _font(bold=True, color="0F2A52", sz=9)
     cell.fill = _fill(_AZUL_OSC); cell.alignment = _align(wrap=True); cell.border = _border()
 
     # ── ROWS 4+: datos (solo filas con match; sin match se omiten) ──────────
@@ -272,32 +272,48 @@ def generar_poliza_fortez(
         # Cargo
         for c in range(C_CARGO_0, C_CARGO_0 + nc):
             _fmt_num(ws, r, c, monto)
-            ws.cell(r, c).fill = _fill(_AZUL_CLAR if bg == _BLANCO else "C7D7F5")
+            ws.cell(r, c).fill = _fill(bg)
 
         # TOTAL CARGOS
         _fmt_num(ws, r, C_TOTAL_C, monto)
-        ws.cell(r, C_TOTAL_C).fill = _fill(_NARANJA_CLR if bg == _BLANCO else "FDE68A")
+        ws.cell(r, C_TOTAL_C).fill = _fill(bg)
 
         # Abonos (usar índice remapeado)
         ab_idx_new = idx_remap[ab_idx]
         for c in range(C_ABONO_0, C_ABONO_0 + na):
             val = monto if (c - C_ABONO_0) == ab_idx_new else None
             _fmt_num(ws, r, c, val)
-            ws.cell(r, c).fill = _fill(_VERDE_CLAR if bg == _BLANCO else "A7F3D0")
+            ws.cell(r, c).fill = _fill(bg)
 
         # TOTAL ABONOS
         _fmt_num(ws, r, C_TOTAL_A, monto)
-        ws.cell(r, C_TOTAL_A).fill = _fill(_NARANJA_CLR if bg == _BLANCO else "FDE68A")
+        ws.cell(r, C_TOTAL_A).fill = _fill(bg)
 
         # CONCILIACION = 0
         _fmt_num(ws, r, C_CONC_F, None)
         ws.cell(r, C_CONC_F).fill = _fill(bg)
 
+    # ── Fila de TOTALES ───────────────────────────────────────────────────────
+    if fila_datos > 4:
+        _tot_b = Border(left=Side(style="thin", color="DCE8F7"), right=Side(style="thin", color="DCE8F7"),
+                        top=Side(style="medium", color="DB2777"), bottom=Side(style="thin", color="DCE8F7"))
+        for c in range(1, TOTAL_COLS + 1):
+            cell = ws.cell(fila_datos, c)
+            cell.fill = _fill("FDF2F8"); cell.font = _font(bold=True, color="0F2A52", sz=9)
+            cell.border = _tot_b; cell.alignment = _align("right", "center", False)
+        ws.cell(fila_datos, C_REF).value = "TOTALES"
+        ws.cell(fila_datos, C_REF).alignment = _align("left", "center", False)
+        for c in list(range(C_CARGO_0, C_TOTAL_C + 1)) + list(range(C_ABONO_0, C_TOTAL_A + 1)):
+            L = get_column_letter(c)
+            ws.cell(fila_datos, c).value = f"=SUM({L}4:{L}{fila_datos-1})"
+            ws.cell(fila_datos, c).number_format = '#,##0.00'
+        ws.row_dimensions[fila_datos].height = 20
+
     # ── Anchos de columna ─────────────────────────────────────────────────────
     ws.column_dimensions[get_column_letter(C_TIPO)].width   = 6
     ws.column_dimensions[get_column_letter(C_FECHA)].width  = 12
-    ws.column_dimensions[get_column_letter(C_REF)].width    = 22
-    ws.column_dimensions[get_column_letter(C_CONC)].width   = 22
+    ws.column_dimensions[get_column_letter(C_REF)].width    = 50
+    ws.column_dimensions[get_column_letter(C_CONC)].width   = 50
     for c in [C_ERR, C_UIDD, C_NUMPOL, C_PROC]:
         ws.column_dimensions[get_column_letter(c)].width = 8
     for c in range(C_CARGO_0, C_CARGO_0 + nc):
@@ -336,7 +352,7 @@ def generar_poliza_fortez(
     for c, h in enumerate(hdrs_r, start=1):
         cell = wr.cell(1, c)
         cell.value = h
-        cell.font = _font(bold=True, color=_BLANCO, sz=10)
+        cell.font = _font(bold=True, color="0F2A52", sz=10)
         cell.fill = _fill(_AZUL_OSC)
         cell.alignment = _align()
         cell.border = _border()
@@ -390,7 +406,7 @@ def generar_poliza_fortez(
     for c, val in enumerate([None, "TOTAL ABONOS", grand_cnt_cargo, grand_total_cargo], start=1):
         cell = wr.cell(fila_r, c)
         cell.value = val
-        cell.font = _font(bold=True, color=_BLANCO, sz=10)
+        cell.font = _font(bold=True, color="0F2A52", sz=10)
         cell.fill = _fill(_AZUL_MED)
         cell.alignment = _align("left" if c == 2 else "center", "center", False)
         cell.border = _border()

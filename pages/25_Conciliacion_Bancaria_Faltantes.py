@@ -18,7 +18,7 @@ import conciliacion_bancaria as cb
 import os
 import zipfile
 
-st.markdown("**1. Sube el auxiliar** (Excel exportado del sistema contable) y **2. los estados de cuenta**: "
+st.markdown("**1. Sube el auxiliar** (Excel exportado del sistema contable) y **2. los estados de cuenta** (Excel o PDF): "
             "arrastra los archivos, sube un **.zip** con toda la carpeta, o escribe la **ruta de la carpeta** "
             "(esta última solo funciona si la app corre en tu computadora).")
 
@@ -26,7 +26,7 @@ c1, c2 = st.columns(2)
 with c1:
     f_aux = st.file_uploader("Auxiliar de cuentas (.xlsx)", type=["xlsx"], key="cb_aux")
 with c2:
-    f_bancos = st.file_uploader("Estados de cuenta (.xlsx o un .zip con la carpeta)", type=["xlsx", "zip"],
+    f_bancos = st.file_uploader("Estados de cuenta (.xlsx, .pdf o un .zip con la carpeta)", type=["xlsx", "pdf", "zip"],
                                 accept_multiple_files=True, key="cb_bancos")
 
 c3, c4 = st.columns(2)
@@ -43,12 +43,15 @@ incl_com = st.checkbox("Incluir comisiones e IVA bancarios en los retiros faltan
 def _acepta(nombre):
     n = nombre.lower()
     base = os.path.basename(n)
-    if not n.endswith(".xlsx") or base.startswith("~$"):
+    if not (n.endswith(".xlsx") or n.endswith(".pdf")) or base.startswith("~$"):
         return False
     if any(x in base for x in ("conciliacion", "conciliación", "faltantes")):   # salidas ya generadas
         return False
     palabras = [w.strip().lower() for w in filtro.replace(";", ",").split(",") if w.strip()]
     return all(w in base for w in palabras)
+
+
+avisos_info = []
 
 
 def _reunir_estados():
@@ -76,8 +79,21 @@ def _reunir_estados():
         else:
             avisos.append("No encontré esa carpeta desde el servidor. En la app en línea no se puede leer tu disco: "
                           "sube los archivos, o un .zip de la carpeta.")
-    vistos, unicos = set(), []
+    # Si el mismo mes viene en Excel y en PDF (p. ej. 638703481_20250131.PDF y 638703481_20250131_Enero.xlsx), se usa el Excel
+    import re
+    def _clave(n):
+        m = re.search(r"(\d{6,}_\d{6,8})", n)
+        return m.group(1) if m else os.path.splitext(n)[0].lower()
+    por_clave = {}
     for n, b in sorted(out):
+        k = _clave(n)
+        if k not in por_clave or (n.lower().endswith(".xlsx") and not por_clave[k][0].lower().endswith(".xlsx")):
+            por_clave[k] = (n, b)
+    ignorados = len(out) - len(por_clave)
+    if ignorados > 0:
+        avisos_info.append(f"{ignorados} archivo(s) repetido(s) en Excel y PDF: se usó solo el Excel.")
+    vistos, unicos = set(), []
+    for n, b in sorted(por_clave.values()):
         if (n, len(b)) not in vistos:
             vistos.add((n, len(b))); unicos.append((n, b))
     return unicos, avisos
@@ -86,6 +102,8 @@ def _reunir_estados():
 estados, avisos = _reunir_estados()
 for a in avisos:
     st.warning(a)
+for a in avisos_info:
+    st.info(a)
 if estados:
     st.caption(f"{len(estados)} estado(s) de cuenta listos: " + ", ".join(n for n, _ in estados[:8]) + ("…" if len(estados) > 8 else ""))
 

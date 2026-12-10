@@ -107,6 +107,9 @@ def conciliate(B,A):
 # ───────────────────────────── Lectura ─────────────────────────────
 def leer_estado_cuenta(origen, nombre=""):
     """origen: ruta o file-like. Devuelve lista de dict(fecha, desc, dep, ret, archivo, fila)."""
+    # PDF: se lee con el lector de estados de cuenta de la app (detecta Banorte, BBVA, Inbursa, Banamex, etc.)
+    if str(nombre).lower().endswith(".pdf"):
+        return _leer_estado_cuenta_pdf(origen, nombre)
     wb = openpyxl.load_workbook(origen, data_only=True, read_only=False)
     ws = wb["Movimientos"] if "Movimientos" in wb.sheetnames else wb.active
     # buscar fila de encabezado (la que contiene 'Fecha')
@@ -136,6 +139,26 @@ def leer_estado_cuenta(origen, nombre=""):
             out.append(dict(fecha=r[0], desc=str(r[1] or ""), dep=num(r[cd]), ret=num(r[cr]),
                             archivo=nombre, fila=i))
     wb.close()
+    return out
+
+
+def _leer_estado_cuenta_pdf(origen, nombre=""):
+    import os, sys
+    import pdfplumber
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import ec_parser
+    if isinstance(origen, (bytes, bytearray)):
+        origen = BytesIO(origen)
+    movs = ec_parser.leer_pdf(origen, pdfplumber, "")
+    if not movs:
+        raise ValueError(f"No pude extraer movimientos del PDF {nombre or ''} (¿es un PDF escaneado?)")
+    out = []
+    for i, m in enumerate(movs, start=1):
+        f = m[0]
+        if not isinstance(f, dt.datetime):
+            f = dt.datetime(f.year, f.month, f.day)
+        out.append(dict(fecha=f, desc=str(m[1] or ""), dep=float(m[2] or 0), ret=float(m[3] or 0),
+                        archivo=nombre, fila=i))
     return out
 
 

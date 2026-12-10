@@ -398,6 +398,10 @@ def control_excel(tickets: list[Ticket], r: Receptor) -> bytes:
         ws.column_dimensions[get_column_letter(i)].width = w
     ws.freeze_panes = "A5"
     out = io.BytesIO()
+    try:
+        import _estilo_excel as _ee; _ee.aplicar(wb)
+    except Exception:
+        pass
     wb.save(out)
     return out.getvalue()
 

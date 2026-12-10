@@ -716,6 +716,10 @@ def auxiliar_marcado(data: bytes, res: Resultado) -> bytes:
     for j, w in enumerate([11, 44, 11, 17, 17], 1):
         rs.column_dimensions[get_column_letter(j)].width = w
     out = io.BytesIO()
+    try:
+        import _estilo_excel as _ee; _ee.aplicar(wb)
+    except Exception:
+        pass
     wb.save(out)
     return out.getvalue()
 
@@ -894,6 +898,10 @@ def papel_de_trabajo(res: Resultado) -> bytes:
     for j, w in enumerate([30, 55, 9, 16, 20, 55, 45, 16, 13, 12], 1):
         ws.column_dimensions[get_column_letter(j)].width = w
     out = io.BytesIO()
+    try:
+        import _estilo_excel as _ee; _ee.aplicar(wb)
+    except Exception:
+        pass
     wb.save(out)
     return out.getvalue()
 
@@ -1217,5 +1225,9 @@ def reporte_por_proveedor(res: Resultado) -> bytes:
                  [9, 6, 8, 11, 16, 55, 14, 14, 70], False)
 
     out = io.BytesIO()
+    try:
+        import _estilo_excel as _ee; _ee.aplicar(wb)
+    except Exception:
+        pass
     wb.save(out)
     return out.getvalue()

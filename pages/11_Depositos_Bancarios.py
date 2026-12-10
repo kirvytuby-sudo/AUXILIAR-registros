@@ -311,6 +311,10 @@ def marcar_estado_cuenta(file_bytes: bytes, filas_usadas: set, banco: str = "") 
                 italic=old.italic,
             )
     buf = BytesIO()
+    try:
+        import _estilo_excel as _ee; _ee.aplicar(wb)
+    except Exception:
+        pass
     wb.save(buf)
     return buf.getvalue()
 # ─── Generación del Excel ────────────────────────────────────────────────────
@@ -931,6 +935,10 @@ def generar_excel(registros: list, plantilla=None) -> bytes:
         wc.row_dimensions[1].height = 22; wc.row_dimensions[2].height = 22
 
     buf = BytesIO()
+    try:
+        import _estilo_excel as _ee; _ee.aplicar(wb)
+    except Exception:
+        pass
     wb.save(buf)
     return buf.getvalue()
 # ─── UI — por banco (tabs independientes) ───────────────────────────────────

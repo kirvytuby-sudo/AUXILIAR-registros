@@ -254,6 +254,10 @@ def generar_poliza_nomina(pagos_excel_path, out_path, plantilla_path=None):
         ws2.column_dimensions[GL(c + 1)].width = w
     ws2.freeze_panes = "A2"
 
+    try:
+        import _estilo_excel as _ee; _ee.aplicar(wb)
+    except Exception:
+        pass
     wb.save(out_path)
     return len(hojas_datos), n_emp
 

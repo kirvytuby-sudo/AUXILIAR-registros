@@ -540,6 +540,10 @@ if st.button("⚙️  Procesar Provisión de Nómina", type="primary", use_conta
                         vertical="center")
                     cell.border = brd
 
+            try:
+                import _estilo_excel as _ee; _ee.aplicar(wb)
+            except Exception:
+                pass
             wb.save(out_path)
             wb.close()
 

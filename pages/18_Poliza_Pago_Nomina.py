@@ -341,6 +341,10 @@ def generar_poliza_pago(bytes_consolidado: bytes,
 
     # serializar
     buf = io.BytesIO()
+    try:
+        import _estilo_excel as _ee; _ee.aplicar(wb_out)
+    except Exception:
+        pass
     wb_out.save(buf)
     return buf.getvalue(), len(poliza_rows), N_EMP, grand_gen
 

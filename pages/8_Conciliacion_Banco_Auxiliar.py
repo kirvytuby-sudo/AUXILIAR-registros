@@ -963,6 +963,10 @@ def _generar_excel(res_dep, sin_dep_banco, sin_dep_aux,
         ws4 = wb.create_sheet("🏦 Comisiones Bancarias")
         write_comisiones_sheet(ws4, com_entries or [], mora_entries or [])
 
+    try:
+        import _estilo_excel as _ee; _ee.aplicar(wb)
+    except Exception:
+        pass
     buf = io.BytesIO(); wb.save(buf); buf.seek(0)
     return buf.getvalue()
 

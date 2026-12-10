@@ -443,6 +443,10 @@ def procesar(desp_bytes: bytes, vd_bytes: bytes):
 
     # ── Serializar ────────────────────────────────────────────────────────────
     buf = io.BytesIO()
+    try:
+        import _estilo_excel as _ee; _ee.aplicar(wb)
+    except Exception:
+        pass
     wb.save(buf)
     buf.seek(0)
 

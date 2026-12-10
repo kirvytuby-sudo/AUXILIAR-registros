@@ -430,6 +430,10 @@ def generar_poliza_fortez(
     wr.column_dimensions["D"].width = 18
     wr.row_dimensions[1].height = 22
 
+    try:
+        import _estilo_excel as _ee; _ee.aplicar(wb_out)
+    except Exception:
+        pass
     wb_out.save(ruta_salida)
 
     # ── Resumen ───────────────────────────────────────────────────────────────

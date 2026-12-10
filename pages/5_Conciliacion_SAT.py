@@ -564,6 +564,10 @@ def _generar_excel(xmls_data, excel_rows):
 
     buf = io.BytesIO()
 
+    try:
+        import _estilo_excel as _ee; _ee.aplicar(wb)
+    except Exception:
+        pass
     wb.save(buf)
 
     buf.seek(0)

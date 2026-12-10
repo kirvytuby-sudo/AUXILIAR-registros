@@ -741,7 +741,12 @@ def procesar_ventas(despachos_bytes, despachos_nombre, plantilla_bytes=None):
             "Diferencia": round(tot_cli - tot_prod, 2),
         })
 
-    return buf.read(), logs, resumen
+    _ee_data = buf.read()
+    try:
+        import _estilo_excel as _ee; _ee_data = _ee.aplicar_bytes(_ee_data)
+    except Exception:
+        pass
+    return _ee_data, logs, resumen
 
 
 # ══════════════════════════════════════════════════════════════════════════════

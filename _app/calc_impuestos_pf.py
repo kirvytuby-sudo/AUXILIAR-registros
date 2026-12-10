@@ -1576,6 +1576,10 @@ def generar_excel(results, emitidas_log, ded_log, no_ded_log,
     for ci, w in enumerate([17,17,14,16], 1):
         ws5.column_dimensions[get_column_letter(ci)].width = w
 
+    try:
+        import _estilo_excel as _ee; _ee.aplicar(wb)
+    except Exception:
+        pass
     wb.save(out_path)
     log(f"✔ Excel guardado → {out_path}")
     return out_path

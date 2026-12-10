@@ -569,6 +569,10 @@ def generar_excel(doc: dict) -> bytes:
         h.cell(row=2 + i // 30000, column=1, value=texto[i:i + 30000])
     h.sheet_state = "hidden"
     bio = io.BytesIO()
+    try:
+        import _estilo_excel as _ee; _ee.aplicar(wb)
+    except Exception:
+        pass
     wb.save(bio)
     return bio.getvalue()
 

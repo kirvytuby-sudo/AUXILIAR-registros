@@ -2015,7 +2015,12 @@ def generar_excel_bytes(filas, nombre_base, saldo_ini=0.0, saldo_esp=None, banco
 
     wb.close()
     buf.seek(0)
-    return buf.read()
+    _ee_data = buf.read()
+    try:
+        import _estilo_excel as _ee; _ee_data = _ee.aplicar_bytes(_ee_data)
+    except Exception:
+        pass
+    return _ee_data
 
 
 BANCOS = [

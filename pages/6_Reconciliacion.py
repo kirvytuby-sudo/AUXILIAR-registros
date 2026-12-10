@@ -528,6 +528,10 @@ if csv_files:
             st.error("❌ No se pudo generar el Excel. Revisa el log.")
         else:
             _buf = io.BytesIO()
+            try:
+                import _estilo_excel as _ee; _ee.aplicar(wb)
+            except Exception:
+                pass
             wb.save(_buf)
             _buf.seek(0)
             ts = datetime.now().strftime("%Y%m%d_%H%M%S")

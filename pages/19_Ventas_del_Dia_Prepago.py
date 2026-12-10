@@ -711,6 +711,10 @@ def procesar_prepago(despachos_bytes: bytes, plantilla_bytes: bytes | None, desp
     ws.freeze_panes = "C4"
 
     buf = io.BytesIO()
+    try:
+        import _estilo_excel as _ee; _ee.aplicar(wb_out)
+    except Exception:
+        pass
     wb_out.save(buf)
     buf.seek(0)
 

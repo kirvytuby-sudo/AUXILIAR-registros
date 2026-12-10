@@ -1,0 +1,111 @@
+COPY OK
+def conciliar: True  |  lineas: 574
+warning: in the working copy of 'CLAUDE/NOMINA LA SANITARIA/pages/8_Conciliacion_Banco_Auxiliar.py', LF will be replaced by CRLF the next time Git touches it
+
+ D ../../.devcontainer/devcontainer.json
+ D ../../.streamlit/config.toml
+ D ../../9_Estado_de_Cuenta.py
+ M app.py
+ D gui_conciliacion.py
+ M pages/10_Control_Despacho_vs_Ventas.py
+ M pages/11_Depositos_Bancarios.py
+ M pages/12_Constancia_y_Opinion_SAT.py
+ D pages/13_Descarga_CFDI_SAT.py
+ M pages/4_Ventas_del_Dia.py
+M  pages/8_Conciliacion_Banco_Auxiliar.py
+ D ../../README.md
+ D ../../_theme.py
+ D ../../app.py
+ D ../../conciliacion_nomina.py
+ D ../../ec_parser.py
+ D ../../gui_conciliacion.py
+ D ../../packages.txt
+ D ../../pages/0_Inicio.py
+ D ../../pages/10_Control_Despacho_vs_Ventas.py
+ D ../../pages/11_Depositos_Bancarios.py
+ D ../../pages/12_Constancia_y_Opinion_SAT.py
+ D ../../pages/14_Poliza_Nomina.py
+ D ../../pages/1_Pagos_Bancarios.py
+ D ../../pages/2_Provision_Nomina.py
+ D ../../pages/3_Prestamos.py
+ D ../../pages/4_Ventas_del_Dia.py
+ D ../../pages/5_Conciliacion_SAT.py
+ D ../../pages/6_Reconciliacion.py
+ D ../../pages/8_Conciliacion_Banco_Auxiliar.py
+ D ../../pages/9_Estado_de_Cuenta.py
+ D ../../requirements.txt
+?? "../APP ON LINE.txt"
+?? ../FELUSA/
+?? "../GAS 122/"
+?? "../LA SANITARIA/"
+?? ../MENA/
+?? ../NANCU/
+?? .devcontainer/
+?? .gitignore
+?? .streamlit/
+?? CLAUDE.md
+?? Conciliacion_Banco_Aux_PRUEBA_v9.xlsx
+?? INICIAR_APP.bat
+?? Iniciar_Interfaz.bat
+?? TEMAS/
+?? _HISTORIAL/
+?? _app/aprendizaje.json
+?? _app/aprendizaje.py
+?? _app/auxiliar_config.json
+?? _app/debug_launcher.txt
+?? _app/empresas.json
+?? _app/error_log.txt
+?? _app/launch_log.txt
+?? _app/logo.png.png
+?? _app/logo_ready.png
+?? _app/modules/
+?? _app/pb_derecha.png
+?? _app/pb_izquierda.png
+?? _app/reconciliacion_aliases.json
+?? _logs/
+?? _respaldos/
+?? _scripts/
+?? _theme.py
+?? conciliacion_nomina.py
+?? ec_parser.py
+?? icons/
+?? pages/0_Inicio.py
+?? pages/14_Poliza_Nomina.py
+?? pages/1_Pagos_Bancarios.py
+?? pages/2_Provision_Nomina.py
+?? pages/3_Prestamos.py
+?? pages/5_Conciliacion_SAT.py
+?? pages/5_Estado_de_Cuenta.py
+?? pages/6_Reconciliacion.py
+?? pages/7_Conciliacion_SAT.py
+?? pages/9_Estado_de_Cuenta.py
+?? resultados/
+?? sat_auto.py
+?? sat_auto_config.json
+?? ../PERIFERICO/
+?? ../REPORTES/
+?? ../RIO/
+?? ../VALLEJO/
+?? ../VERDI/
+?? ../thema/
+?? "../../Google Drive.lnk"
+?? ../../KIRVY.lnk
+?? "../../LUZ ELENA.lnk"
+?? ../../LUZORTIZ.lnk
+?? "../../Lic. Carlos.lnk"
+?? "../../Microsoft Edge.lnk"
+?? "../../NOMINA 2026 IRVING.xlsx"
+?? ../../QUALOM.lnk
+?? ../../TRABAJO.lnk
+?? ../../Telegram.lnk
+?? ../../XMLS/
+?? ../../desktop.ini
+?? "../../~$NOMINA 2026 IRVING.xlsx"
+
+[main abc19cb] feat: conciliacion banco-aux v2 - exacto+combo, mismo mes, 3 hojas
+ 1 file changed, 7 insertions(+), 8 deletions(-)
+
+To https://github.com/kirvytuby-sudo/AUXILIAR-registros.git
+   40bae3f..abc19cb  main -> main
+
+LISTO

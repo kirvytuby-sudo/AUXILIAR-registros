@@ -1,0 +1,14 @@
+REPO ROOT: C:\Users\irvin_x1nk6\Desktop
+DST: C:\Users\irvin_x1nk6\Desktop\pages\8_Conciliacion_Banco_Auxiliar.py
+DST existe: False
+COPY OK
+def conciliar: True  |  lineas: 870
+
+warning: in the working copy of 'pages/8_Conciliacion_Banco_Auxiliar.py', LF will be replaced by CRLF the next time Git touches it
+M  pages/8_Conciliacion_Banco_Auxiliar.py
+[main 130997e] ui: ocultar texto algoritmo en cabecera
+ 1 file changed, 140 insertions(+), 6 deletions(-)
+
+To https://github.com/kirvytuby-sudo/AUXILIAR-registros.git
+   392af66..130997e  main -> main
+LISTO

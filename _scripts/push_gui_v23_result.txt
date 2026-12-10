@@ -1,0 +1,9 @@
+
+warning: in the working copy of 'CLAUDE/NOMINA LA SANITARIA/_app/gui_conciliacion.py', LF will be replaced by CRLF the next time Git touches it
+M  _app/gui_conciliacion.py
+[main 6ec571c] fix: gui cba_hilo v2.3 - fecha +-3d, combo min1pct+sim10pct, paso3 texto
+ 1 file changed, 41 insertions(+), 4 deletions(-)
+
+To https://github.com/kirvytuby-sudo/AUXILIAR-registros.git
+   64cc514..6ec571c  main -> main
+LISTO

@@ -1071,7 +1071,21 @@ with col_btn:
     if not can_gen:
         st.caption("Carga al menos un archivo del banco y el auxiliar para continuar.")
 
+# ── ¿Cambiaron los parámetros desde la última conciliación? ───────────────────
+_PARAM_KEYS = ("p_tol1", "p_toln", "p_cminpct", "p_dias", "p_tolt", "p_csim", "p_sim", "p_maxc")
+_params_ahora = tuple(st.session_state.get(_k) for _k in _PARAM_KEYS)
+_params_usados = st.session_state.get("cba_params_usados")
+if st.session_state.get("cba_resultado_bytes") and _params_usados is not None and _params_ahora != _params_usados:
+    if can_gen and st.session_state.get("cba_auto", True):
+        generar = True     # recalcula solo con los parámetros nuevos
+    else:
+        st.warning("Cambiaste los parámetros: el resultado de abajo todavía es el anterior. "
+                   "Presiona **Generar conciliación** para aplicarlos.")
+with col_dl:
+    st.checkbox("Recalcular automáticamente al cambiar los parámetros", value=True, key="cba_auto")
+
 if generar:
+    st.session_state.cba_params_usados = _params_ahora
     st.session_state.cba_resultado_bytes = None
     st.session_state.cba_resumen = None
     st.session_state.cba_sugerencias = None
@@ -1082,7 +1096,7 @@ if generar:
             movs_banco = []; archivos_leidos = []
             for bf in banco_files:
                 _fn = bf.name.upper()
-                _raw_bytes = bf.read()
+                _raw_bytes = bf.getvalue()
                 if "BBVA" in _fn:                           _btag = "BBVA"
                 elif "BANORTE" in _fn or "BNRT" in _fn:   _btag = "BANORTE"
                 elif "INBURSA" in _fn or "INBU" in _fn:   _btag = "INBURSA"
@@ -1107,7 +1121,7 @@ if generar:
             movs_banco.sort(key=lambda m: m["fecha"])
 
 
-            wb_aux = load_workbook(filename=io.BytesIO(aux_file.read()), read_only=True, data_only=True)
+            wb_aux = load_workbook(filename=io.BytesIO(aux_file.getvalue()), read_only=True, data_only=True)
             aux_cargo_raw, aux_abono_raw = _read_auxiliar(wb_aux); wb_aux.close()
         except Exception as e:
             st.error(f"❌ Error al leer archivos: {e}")

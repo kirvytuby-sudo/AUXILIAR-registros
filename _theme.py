@@ -214,9 +214,24 @@ div[data-testid="stNumberInput"] input:focus {
     border-color: #EC4899 !important;
     box-shadow: 0 0 0 3px rgba(59,130,246,.15) !important;
 }
-div[data-testid="stSlider"] [data-testid="stThumbValue"],
-div[data-testid="stSlider"] > div > div > div > div {
+/* Valor sobre el control: pastilla fucsia con número blanco, legible */
+div[data-testid="stSlider"] [data-testid="stSliderThumbValue"],
+div[data-testid="stSlider"] [data-testid="stThumbValue"] {
     background: #DB2777 !important;
+    color: #FFFFFF !important;
+    font-weight: 700 !important;
+    font-size: .85rem !important;
+    padding: 2px 8px !important;
+    border-radius: 6px !important;
+    min-width: 0 !important;
+}
+/* Extremos (mín. y máx.): texto normal, sin caja de color */
+div[data-testid="stSlider"] [data-testid="stSliderTickBarMin"],
+div[data-testid="stSlider"] [data-testid="stSliderTickBarMax"] {
+    background: transparent !important;
+    color: #0F2A52 !important;
+    font-weight: 600 !important;
+    font-size: .8rem !important;
 }
 
 /* ══════════════════════════════════════════════════

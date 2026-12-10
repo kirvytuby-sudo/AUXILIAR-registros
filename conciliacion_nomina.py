@@ -306,6 +306,10 @@ def escribir_conciliacion(excel_map, pdf_rows, meta, out_path):
     merged = _construir_merge_conciliacion(excel_map, pdf_rows)
     wb = Workbook(); ws = wb.active; ws.title = "Conciliacion"
     _escribir_hoja_conciliacion(ws, merged)
+    try:
+        import _estilo_excel as _ee; _ee.aplicar(wb)
+    except Exception:
+        pass
     wb.save(out_path)
 
 def _safe_sheet_name(name, used):
@@ -353,6 +357,10 @@ def escribir_complementos(pdf_paths, out_path):
         ws = wb.active if first else wb.create_sheet(nm)
         if first: ws.title = nm; first = False
         _escribir_hoja_complemento(ws, rows)
+    try:
+        import _estilo_excel as _ee; _ee.aplicar(wb)
+    except Exception:
+        pass
     wb.save(out_path)
 
 def _recolectar_vacaciones(pdf_paths):
@@ -404,6 +412,10 @@ def escribir_vacaciones(excel_map, pdf_paths, out_path):
         sname = _safe_sheet_name(f"Vac {fecha}"[:28], used)
         ws = wb.create_sheet(sname)
         _escribir_hoja_vacaciones(ws, registros, fecha, folio, excel_map)
+    try:
+        import _estilo_excel as _ee; _ee.aplicar(wb)
+    except Exception:
+        pass
     wb.save(out_path)
 
 def escribir_todo_en_uno(excel_map, nomina_paths, complementos_paths, vacaciones_paths, out_path, prestamos_paths=None):
@@ -465,6 +477,10 @@ def escribir_todo_en_uno(excel_map, nomina_paths, complementos_paths, vacaciones
         ws_res.cell(row=row,column=c).fill=PatternFill("solid",start_color=TOTAL_FILL)
     autosize(ws_res,[18,32,14,12,16])
     wb.move_sheet(ws_res.title, offset=-len(wb.sheetnames))
+    try:
+        import _estilo_excel as _ee; _ee.aplicar(wb)
+    except Exception:
+        pass
     wb.save(out_path)
 
 # ------------------------------------------------------------------ #
@@ -548,6 +564,10 @@ def _escribir_hoja_pagos(ws, filas, catalogo, meta, desc_extra=""):
 def escribir_pagos_bancarios(filas, meta, catalogo, out_path, desc_extra=""):
     wb = Workbook(); ws = wb.active; ws.title = "Pagos Bancarios"
     _escribir_hoja_pagos(ws, filas, catalogo, meta, desc_extra)
+    try:
+        import _estilo_excel as _ee; _ee.aplicar(wb)
+    except Exception:
+        pass
     wb.save(out_path)
 
 def escribir_pagos_bancarios_todo(pdf_paths, catalogo, out_path):
@@ -585,6 +605,10 @@ def escribir_pagos_bancarios_todo(pdf_paths, catalogo, out_path):
         ws_resumen.cell(row=row,column=c).fill=PatternFill("solid",start_color=TOTAL_FILL)
     autosize(ws_resumen,[36,52,14,10,16])
     wb.move_sheet(ws_resumen.title, offset=-len(wb.sheetnames))
+    try:
+        import _estilo_excel as _ee; _ee.aplicar(wb)
+    except Exception:
+        pass
     wb.save(out_path)
 
 
@@ -838,5 +862,9 @@ def generar_poliza_nomina(pagos_excel_path, out_path, plantilla_path=None):
         ws2.column_dimensions[GL(c + 1)].width = w
     ws2.freeze_panes = "A2"
 
+    try:
+        import _estilo_excel as _ee; _ee.aplicar(wb)
+    except Exception:
+        pass
     wb.save(out_path)
     return len(hojas_datos), n_emp

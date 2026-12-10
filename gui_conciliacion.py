@@ -10541,6 +10541,53 @@ class WorkspaceWindow(PolizaNominaMixin, ImpuestosPFMixin, tk.Toplevel):
     # MÓDULO: DEPÓSITOS BANCARIOS
     # ════════════════════════════════════════════════════════════════════════════
 
+    def _dep_unir_polizas(self):
+        """Une varias pólizas de depósitos (.xlsx) en UNA sola hoja POLIZA ordenada por fecha."""
+        try:
+            _d = os.path.dirname(os.path.abspath(__file__))
+            for _p in (_d, os.path.dirname(_d)):
+                if _p not in sys.path:
+                    sys.path.insert(0, _p)
+            import polizas_union as _pu
+        except Exception as e:
+            messagebox.showerror("Unir pólizas", f"No se encontró polizas_union.py:\n{e}")
+            return
+        rutas = filedialog.askopenfilenames(
+            title="Selecciona las pólizas de depósitos a unir (BANORTE, BBVA, INBURSA...)",
+            filetypes=[("Excel", "*.xlsx")])
+        if not rutas:
+            return
+        try:
+            data, res = _pu.unir([(os.path.basename(r), r) for r in rutas])
+        except Exception as e:
+            messagebox.showerror("Unir pólizas", str(e))
+            return
+        dest = filedialog.asksaveasfilename(
+            title="Guardar póliza unida", defaultextension=".xlsx",
+            initialfile=f"DEPOSITOS UNIDOS {datetime.now().strftime('%Y-%m')}.xlsx",
+            filetypes=[("Excel", "*.xlsx")])
+        if not dest:
+            return
+        try:
+            try:
+                import _estilo_excel as _ee
+                data = _ee.aplicar_bytes(data)
+            except Exception:
+                pass
+            with open(dest, "wb") as f:
+                f.write(data)
+        except Exception as e:
+            messagebox.showerror("Unir pólizas", f"No se pudo guardar:\n{e}")
+            return
+        det = "\n".join(f"  {k}: ${v:,.2f}" for k, v in res["cargos"].items())
+        av = ("\n\n⚠ " + "\n⚠ ".join(res["avisos"])) if res["avisos"] else ""
+        messagebox.showinfo("Pólizas unidas",
+            f"{res['movimientos']} movimientos en una sola hoja POLIZA.\n{det}\nTotal: ${res['total']:,.2f}{av}")
+        try:
+            os.startfile(dest)
+        except Exception:
+            pass
+
     def _tab_depositos_bancarios(self, nb):
         outer = ttk.Frame(nb)
         nb.add(outer, text="  🏦 Depósitos Bancarios  ")
@@ -10620,6 +10667,10 @@ class WorkspaceWindow(PolizaNominaMixin, ImpuestosPFMixin, tk.Toplevel):
             activebackground="#0D47A1",
             command=self._dep_generar)
         self._dep_btn_gen.grid(row=0, column=0, sticky="ew")
+        tk.Button(btn_row, text="  🧩 Unir pólizas en una sola hoja",
+            bg="#DB2777", fg=COLOR_BLANCO, font=("Segoe UI", 9, "bold"),
+            relief="flat", padx=12, pady=5, cursor="hand2",
+            command=self._dep_unir_polizas).grid(row=1, column=0, sticky="ew", pady=(4, 0))
 
         # Barra de progreso
         self._dep_pb_frame = tk.Frame(ctrl, bg=COLOR_FONDO)

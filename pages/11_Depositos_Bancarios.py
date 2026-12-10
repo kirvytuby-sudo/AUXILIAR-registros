@@ -1018,3 +1018,34 @@ for _tab, _bcfg in zip(_tabs, _BANCOS):
                         mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
                         key=f"dl_marcado_{_k}_{_idx2}",
                     )
+
+
+# ── Unir pólizas en una sola hoja ─────────────────────────────────────────────
+st.markdown("---")
+with st.expander("🧩 Unir pólizas de varios bancos en UNA sola hoja POLIZA"):
+    st.caption("Sube las pólizas ya generadas (BANORTE, BBVA, INBURSA…). Se unen ordenadas por fecha, "
+               "una columna de cargo por banco y las cuentas de abono iguales en la misma columna.")
+    _ups = st.file_uploader("Pólizas (.xlsx)", type=["xlsx"], accept_multiple_files=True, key="un_files")
+    if _ups and st.button("🧩 Unir pólizas", type="primary", key="un_btn"):
+        try:
+            import polizas_union as _pu
+            _data, _r = _pu.unir([(u.name, BytesIO(u.getvalue())) for u in _ups])
+            try:
+                import _estilo_excel as _ee
+                _data = _ee.aplicar_bytes(_data)
+            except Exception:
+                pass
+            st.session_state["un_res"] = (_data, _r)
+        except Exception as _e:
+            st.error(str(_e))
+    if "un_res" in st.session_state:
+        _data, _r = st.session_state["un_res"]
+        st.success(f"{_r['movimientos']} movimientos · Total ${_r['total']:,.2f}")
+        st.dataframe(pd.DataFrame([{"Banco": k, "Total cargos": v} for k, v in _r["cargos"].items()])
+                     .style.format({"Total cargos": "${:,.2f}"}), use_container_width=True, hide_index=True)
+        for _a in _r["avisos"]:
+            st.warning(_a)
+        st.download_button("📥 Descargar póliza unida", _data,
+                           file_name=f"DEPOSITOS UNIDOS {datetime.now().strftime('%Y-%m')}.xlsx",
+                           mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                           type="primary", key="un_dl")

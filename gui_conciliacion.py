@@ -43,6 +43,13 @@ try:
     from modules.poliza_nomina import PolizaNominaMixin
 except ImportError:
     class PolizaNominaMixin: pass   # fallback sin el módulo
+try:
+    sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    import _estilo_excel as _ee_hook
+    _ee_hook.instalar_hooks()   # estilo azul claro automático en todos los Excel
+except Exception:
+    pass
+
 cn = None
 _cn_load_error = None
 
@@ -61,21 +68,21 @@ threading.Thread(target=_cargar_cn_bg, daemon=True).start()
 # ------------------------------------------------------------------ #
 # Paleta de colores
 # ------------------------------------------------------------------ #
-COLOR_FONDO          = "#FFF0F5"   # canvas — azul cielo claro
+COLOR_FONDO          = "#F4F7FC"   # canvas — azul cielo claro
 COLOR_TARJETA        = "#FFFFFF"   # tarjeta — azul muy suave
-COLOR_FUCSIA         = "#1E3A8A"   # denim — acento principal
-COLOR_FUCSIA_OSCURO  = "#0F172A"   # ink — azul marino oscuro
-COLOR_FUCSIA_SUAVE   = "#DBEAFE"   # line — borde azul suave
-COLOR_FUCSIA_MID     = "#1D4ED8"   # rope — tono medio marino
-COLOR_TEXTO          = "#0F172A"   # ink — texto principal
+COLOR_FUCSIA         = "#DB2777"   # denim — acento principal
+COLOR_FUCSIA_OSCURO  = "#0F2A52"   # ink — azul marino oscuro
+COLOR_FUCSIA_SUAVE   = "#C7D5EE"   # line — borde azul suave
+COLOR_FUCSIA_MID     = "#EC4899"   # rope — tono medio marino
+COLOR_TEXTO          = "#0B1B33"   # ink — texto principal
 COLOR_BLANCO         = "#FFFFFF"
-COLOR_OK             = "#1D4ED8"   # denim — éxito en log
+COLOR_OK             = "#047857"   # denim — éxito en log
 COLOR_ERROR          = "#E14B3D"   # coral — error en log
-COLOR_AZUL           = "#1E3A8A"   # denim
-COLOR_AZUL_SUAVE     = "#EFF6FF"   # canvas suave
-COLOR_VERDE          = "#1D4ED8"   # rope
-COLOR_VERDE_SUAVE    = "#DBEAFE"   # canvas deep
-COLOR_NARANJA        = "#F43F8A"   # rust — bancos
+COLOR_AZUL           = "#0F2A52"   # denim
+COLOR_AZUL_SUAVE     = "#EAF3FD"   # canvas suave
+COLOR_VERDE          = "#2563EB"   # rope
+COLOR_VERDE_SUAVE    = "#DCE9FA"   # canvas deep
+COLOR_NARANJA        = "#EC4899"   # rust — bancos
 COLOR_NARANJA_SUAVE  = "#FDF2F8"   # gold light
 
 
@@ -588,9 +595,9 @@ class WorkspaceWindow(PolizaNominaMixin, tk.Toplevel):
     # ---------------------------------------------------------------- #
     # RIBBON DE MÓDULOS
     # ---------------------------------------------------------------- #
-    _RIBBON_BG     = "#111827"   # sidebar — dark navy
-    _RIBBON_ACTIVE = "#1E3A8A"   # sidebar item activo — royal blue
-    _RIBBON_HOVER  = "#1F2937"   # sidebar item hover
+    _RIBBON_BG     = "#0F2A52"   # sidebar — dark navy
+    _RIBBON_ACTIVE = "#EC4899"   # sidebar item activo — royal blue
+    _RIBBON_HOVER  = "#1E3A8A"   # sidebar item hover
 
     def _rebuild_ribbon(self):
         """Reconstruye los botones de la sidebar (muestra todos los módulos disponibles)."""

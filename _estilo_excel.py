@@ -167,3 +167,49 @@ def aplicar_bytes(data: bytes) -> bytes:
         return out.getvalue()
     except Exception:
         return data
+
+
+def instalar_hooks():
+    """Aplica el estilo azul claro automáticamente a TODO Excel que guarde la app de escritorio:
+    - openpyxl: antes de Workbook.save
+    - xlsxwriter: después de Workbook.close (si el destino es una ruta de archivo)
+    Un libro con el atributo `_sin_estilo = True` se guarda tal cual."""
+    try:
+        import openpyxl.workbook.workbook as _owb
+        if not getattr(_owb.Workbook, "_estilo_hook", False):
+            _orig_save = _owb.Workbook.save
+
+            def _save(self, filename):
+                if not getattr(self, "_sin_estilo", False):
+                    try:
+                        aplicar(self)
+                    except Exception:
+                        pass
+                return _orig_save(self, filename)
+
+            _owb.Workbook.save = _save
+            _owb.Workbook._estilo_hook = True
+    except Exception:
+        pass
+    try:
+        import xlsxwriter.workbook as _xw
+        if not getattr(_xw.Workbook, "_estilo_hook", False):
+            _orig_close = _xw.Workbook.close
+
+            def _close(self):
+                _orig_close(self)
+                ruta = getattr(self, "filename", None)
+                if isinstance(ruta, str) and ruta.lower().endswith(".xlsx") and not getattr(self, "_sin_estilo", False):
+                    try:
+                        from openpyxl import load_workbook
+                        wb = load_workbook(ruta)
+                        aplicar(wb)
+                        _orig_save = load_workbook  # noqa
+                        wb.save(ruta)
+                    except Exception:
+                        pass
+
+            _xw.Workbook.close = _close
+            _xw.Workbook._estilo_hook = True
+    except Exception:
+        pass

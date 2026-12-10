@@ -227,6 +227,13 @@ CLASIFICADORES = {
 }
 
 CARGO_COL = {"BBVA": 9, "BANORTE": 8, "INBURSA": 10}
+
+# Texto de REFERENCIA / CONCEPTO según la cuenta destino (col_abono)
+_DESTINO_REF = {
+    12: "AMERICAN EXPRESS", 13: "EFECTIVALE",  14: "EDENRED",
+    15: "EFECTIVO",         16: "TPV BANORTE", 17: "SHELL FLEET",
+    18: "TPV BBVA",         19: "INBURSA",     20: "PLUXEE",
+}
 # ─── Lectura de estados de cuenta ─────────────────────────────────────────────
 def leer_banco(file_obj, banco: str) -> tuple[list, list]:
     wb = openpyxl.load_workbook(file_obj, read_only=True, data_only=True)
@@ -266,7 +273,7 @@ def leer_banco(file_obj, banco: str) -> tuple[list, list]:
             ok.append({
                 "fecha":      fecha,
                 "banco":      banco,
-                "ref":        f"DEPOSITOS {banco}",
+                "ref":        f"DEPOSITOS {banco} {_DESTINO_REF.get(col_abono, '')}".strip(),
                 "desc":       desc,
                 "monto":      monto,
                 "col_cargo":  col_cargo,

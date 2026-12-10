@@ -1,1 +1,30 @@
 __pycache__/
+*.pyc
+# --- Datos sensibles: NUNCA subir a GitHub ---
+sat_efirmas.json
+_app/sat_efirmas.json
+*.key
+*.cer
+*.pfx
+*.p12
+.env
+.streamlit/secrets.toml
+# --- Archivos locales / temporales ---
+~$*
+*.log
+debug_*.txt
+error_*.txt
+launch_log.txt
+# --- Resultados y respaldos locales ---
+RESULTADOS/
+_HISTORIAL/
+_backup_*/
+_respaldos/
+_logs/
+XML_*/
+*.zip
+# --- _app: se versiona solo el código; configuración y datos locales no ---
+_app/*.json
+_app/*.txt
+_app/*.png
+_app/plantillas/

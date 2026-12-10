@@ -141,7 +141,7 @@ def _marcar_totales(ws, PatternFill, Font, Border, Side):
                 etiqueta = col
             elif isinstance(v, (int, float)) or (isinstance(v, str) and v.startswith("=")):
                 nums += 1
-        if etiqueta is None or nums < 2:
+        if etiqueta is None or nums < 1:
             continue
         activas = [col for col in range(1, max_col + 1)
                    if ws.cell(r, col).value is not None or ws.cell(r, col).fill.fill_type == "solid"]

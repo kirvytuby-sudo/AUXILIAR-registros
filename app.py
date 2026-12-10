@@ -29,6 +29,7 @@ pg = st.navigation(
             st.Page("pages/17_Depositos_Bancarios_Fortez.py", title="Depósitos Bancarios FORTEZ",  icon="🏧"),
             st.Page("pages/9_Estado_de_Cuenta.py",            title="Estado de Cuenta",            icon="📈"),
             st.Page("pages/8_Conciliacion_Banco_Auxiliar.py", title="Conciliación Banco/Auxiliar", icon="🔀"),
+            st.Page("pages/25_Conciliacion_Bancaria_Faltantes.py", title="Conciliación bancaria (faltantes)", icon="🏦"),
         ],
         "SAT / Contabilidad": [
             st.Page("pages/5_Conciliacion_SAT.py",            title="Conciliación SAT",            icon="🔗"),

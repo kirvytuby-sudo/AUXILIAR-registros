@@ -92,148 +92,12 @@ ABONOS = [
 
 COL_ABONO_IDX = {a["col"]: a for a in ABONOS}
 
-# ─── Clasificación de depósitos ───────────────────────────────────────────────
-def _hora_citi(desc: str) -> int:
-    """Extrae la hora del SPEI de CITI para distinguir AMEX vs Shell."""
-    m = re.search(r"HR LIQ:\s*(\d{2}):", desc)
-    return int(m.group(1)) if m else 0
-
-
-def clasificar_bbva(desc: str, monto: float):
-    """
-    BBVA:
-      CUENTAS PROPIAS                     → None  (transferencias entre cuentas propias)
-      *AMEX* en cualquier parte           → col 12 (AMEX transit)
-      VENTAS PUNTOS TDC / VENTAS CREDITO
-        / TERMINALES PV / TDC INTER       → col 18 (Dep. Tránsito Tarjetas Bancomer)
-      DEPOSITO EN EFECTIVO                → col 15 (Caja 101-01-0001)
-      GAS/SERV RIO DE LA PLATA            → col 16 (Dep. Tránsito T BANORTE)
-      Cualquier otra descripción (TPV)    → col 18 (Dep. Tránsito Tarjetas Bancomer)
-    """
-    d = desc.upper()
-    # Transferencias entre cuentas propias → no se registran en póliza
-    if "CUENTAS PROPIAS" in d:
-        return None
-    if "AMEX" in d:
-        return 12
-    if ("VENTAS PUNTOS TDC" in d or "VENTAS CREDITO" in d
-            or "TERMINALES PUNTO DE VENTA" in d
-            or "VENTAS TDC INTER" in d or "TDC INTER" in d):
-        return 18
-    if "DEPOSITO EN EFECTIVO" in d or "DEP.EFECTIVO" in d or "DEP EN EFECTIVO" in d:
-        return 15
-    # GAS/SERV RIO DE LA PLATA <terminal>C/D → tránsito Banorte (106-01-0001-0011)
-    if "RIO DE LA PLATA" in d:
-        return 16
-    # Todo depósito BBVA que no sea AMEX ni Efectivo va a TPV BBVA (106-01-0001-0013)
-    return 18
-
-
-def clasificar_inbursa(desc: str, monto: float):
-    """INBURSA: solo 'INBURED' → INBURSA transit (col 19). Resto → None."""
-    d = desc.upper()
-    if "INBURED" in d:
-        return 19
-    return None
-
-
-def clasificar_banorte(desc: str, monto: float):
-    """
-    BANORTE: busca la palabra clave en la descripción y devuelve la columna
-    de abono. Devuelve None si no hay coincidencia (no se registra).
-    """
-    d = desc.upper()
-
-    # Devoluciones SPEI → nunca son un depósito real
-    if "DEV.SPEI" in d or "DEVOLUCION SPEI" in d or d.startswith("DEV."):
-        return None
-
-    # Cheques → no clasificar
-    if "DEP. CH." in d or "CHEQUE SBC" in d:
-        return None
-
-    # Compensación desfase → ignorar
-    if "COMPENSACION DESFASE" in d:
-        return None
-
-    # FELUSA SPEI (transferencia interna desde cualquier banco) → no clasificar
-    if "SPEI RECIBIDO" in d and "SERVICIOS FELUSA" in d:
-        return None
-
-    # SHELL FLEET / SMARTBT (excluye BNET genérico que no es Shell)
-    if "SHELL" in d or "SMARTBT" in d:
-        return 17
-
-    # AMERICAN EXPRESS / CITI MEXICO
-    if "AMERICAN EXPRESS" in d or "BCO:0124" in d or "CITI MEXICO" in d:
-        m = re.search(r"HR LIQ:\s*(\d{2}):", desc)
-        hora = int(m.group(1)) if m else 0
-        return 17 if hora >= 12 else 12
-
-    # PLUXEE / PLUXE — paga vía Santander BCO:0014, debe detectarse ANTES
-    if "PLUXEE" in d or "PLUXE" in d:
-        return 20
-
-    # EFECTIVALE / SANTANDER
-    if "EFECTIVALE" in d or "EFE8908015L3" in d or "BCO:0014" in d or (
-            "SANTANDER" in d and "SPEI RECIBIDO" in d):
-        return 13
-
-    # EDENRED / HSBC
-    if "EDENRED" in d or "HSBCPGMD" in d or "BCO:0021" in d:
-        return 14
-
-    # Efectivo en caja  (incluyendo "MEXICO" como descripción corta de depósito en efectivo)
-    if "DEP.EFECTIVO" in d or "DEPOSITO EN EFECTIVO" in d or d.strip() == "MEXICO":
-        return 15
-
-    # INBURSA via SPEI (BCO:0036 = código Inbursa en SPEI) → tránsito Inbursa
-    if "BCO:0036" in d or ("INBURSA" in d and "SPEI RECIBIDO" in d):
-        return 19
-
-    # Traspasos entre cuentas propias → no se registran
-    if "TRASPASO" in d and ("CUENTA" in d or "TERCEROS" in d):
-        return None
-
-    # Descripción corta "BANORTE" → tránsito TPV Banorte
-    if d.strip() in ("BANORTE",):
-        return 16
-
-    # GASnGO → tránsito GASnGO-BANORTE (match exacto del nombre de empresa)
-    if "GASNGO" in d or "GASN GO" in d:
-        return 16
-
-    # ICIGAS
-    if "ICIGAS" in d:
-        return 17
-
-    # SERV / GAS <NOMBRE> <DÍGITOS>[C/D]  — terminal C/D opcional (ej: "SERV MENA 08766730")
-    if "07277262C" in d or "07277262D" in d or (
-            ("SERV" in d or d.startswith("GAS ")) and re.search(r'\d{6,}[CD]?', d)):
-        if "AMERICAN" in d: return 12
-        if "EFECTIVALE" in d: return 13
-        if "EDENRED" in d or "TICKET" in d: return 14
-        if "SHELL" in d or "SMARTBT" in d: return 17
-        if "INBURSA" in d: return 19
-        return 16
-
-    return None
-
-
-CLASIFICADORES = {
-    "BBVA":    clasificar_bbva,
-    "BANORTE": clasificar_banorte,
-    "INBURSA": clasificar_inbursa,
-}
+# ─── Clasificación de depósitos: módulo compartido con la app de escritorio ───
+from depositos_core import (clasificar_bbva, clasificar_inbursa, clasificar_banorte,
+                            CLASIFICADORES, DESTINO_REF as _DESTINO_REF)
 
 CARGO_COL = {"BBVA": 9, "BANORTE": 8, "INBURSA": 10}
 
-# Texto de REFERENCIA / CONCEPTO según la cuenta destino (col_abono)
-_DESTINO_REF = {
-    12: "AMERICAN EXPRESS", 13: "EFECTIVALE",  14: "EDENRED",
-    15: "EFECTIVO",         16: "TPV BANORTE", 17: "SHELL FLEET",
-    18: "TPV BBVA",         19: "INBURSA",     20: "PLUXEE",
-}
 # ─── Lectura de estados de cuenta ─────────────────────────────────────────────
 def leer_banco(file_obj, banco: str) -> tuple[list, list]:
     wb = openpyxl.load_workbook(file_obj, read_only=True, data_only=True)
@@ -1098,6 +962,14 @@ for _tab, _bcfg in zip(_tabs, _BANCOS):
             if _tnc:
                 _mc[2].metric("⚠️ Sin clasificar", len(_tnc),
                               "no incluidos en póliza")
+
+            # Revisión previa (alertas antes de descargar)
+            try:
+                from depositos_core import alertas as _alertas
+                for _niv, _txt in _alertas(_tok, _tnc):
+                    {"error": st.error, "warning": st.warning}.get(_niv, st.info)(_txt)
+            except Exception:
+                pass
 
             # Vista previa
             _abn = {a["col"]: a["nombre"][:30] for a in ABONOS}

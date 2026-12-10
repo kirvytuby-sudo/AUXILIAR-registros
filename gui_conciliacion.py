@@ -43,6 +43,11 @@ try:
     from modules.poliza_nomina import PolizaNominaMixin
 except ImportError:
     class PolizaNominaMixin: pass   # fallback sin el módulo
+
+try:
+    from modules.impuestos_pf import ImpuestosPFMixin
+except ImportError:
+    class ImpuestosPFMixin: pass    # fallback sin el módulo
 try:
     sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
     import _estilo_excel as _ee_hook
@@ -463,7 +468,7 @@ def _hex_adjust(hex_col, factor):
     return f"#{r:02X}{g:02X}{b:02X}"
 
 
-class WorkspaceWindow(PolizaNominaMixin, tk.Toplevel):
+class WorkspaceWindow(PolizaNominaMixin, ImpuestosPFMixin, tk.Toplevel):
     """Una ventana de trabajo independiente (empresa / proyecto)."""
 
     # Catálogo de módulos disponibles: (clave, etiqueta_pestaña, método_constructor)
@@ -482,6 +487,7 @@ class WorkspaceWindow(PolizaNominaMixin, tk.Toplevel):
         ("poliza_nomina",    "  📋 Póliza de Nómina  ", "_tab_poliza_nomina"),
         ("opinion_imss",     "  🏥 Opinión IMSS  ",      "_tab_opinion_imss"),
         ("buzon_sat",        "  🗂 Buzón SAT  ",          "_tab_buzon_sat"),
+        ("impuestos_pf",     "  📊 Impuestos PF  ",       "_tab_impuestos_pf"),
     ]
 
     # Color de acento por módulo (orden visual del mockup RumboERP)
@@ -501,6 +507,7 @@ class WorkspaceWindow(PolizaNominaMixin, tk.Toplevel):
         "poliza_nomina":    "#0F766E",
         "opinion_imss":     "#00695C",
         "buzon_sat":        "#1565C0",
+        "impuestos_pf":     "#1E3A8A",
     }
 
     # (emoji, etiqueta ribbon, color acento)
@@ -520,6 +527,7 @@ class WorkspaceWindow(PolizaNominaMixin, tk.Toplevel):
         "poliza_nomina":    ("📋", "PÓLIZA",   "#0F766E"),
         "opinion_imss":     ("🏥", "OP IMSS",  "#00695C"),
         "buzon_sat":        ("🗂", "BUZÓN SAT", "#1565C0"),
+        "impuestos_pf":     ("📊", "IMPTOS PF", "#1E3A8A"),
     }
 
     def __init__(self, master, nombre="LA SANITARIA", modulos=None,
@@ -10886,7 +10894,30 @@ class WorkspaceWindow(PolizaNominaMixin, tk.Toplevel):
                 return COL_BANORTE_A
             return None
 
-        CLSF = {"BBVA": _clf_bbva, "BANORTE": _clf_banorte, "INBURSA": _clf_inbursa}
+        # Reglas del usuario (reglas_depositos.json) + texto de referencia por cuenta destino
+        _SEM2COL = {12: COL_AMEX, 13: COL_EFECTIVALE, 14: COL_EDENRED, 15: COL_EFECTIVO,
+                    16: COL_BANORTE_A, 17: COL_SHELL, 18: COL_BBVA_AB, 19: COL_INBURSA_A, 20: COL_PLUXE}
+        _COL2LBL = {}
+        try:
+            import depositos_core as _dc
+            for _sem, _col in _SEM2COL.items():
+                if _col is not None:
+                    _COL2LBL[_col] = _dc.destino_ref(_sem)
+        except Exception:
+            _dc = None
+        def _con_reglas(banco, fn):
+            def _f(desc, monto):
+                if _dc is not None:
+                    try:
+                        u = _dc.regla_usuario(banco, desc)
+                    except Exception:
+                        u = None
+                    if u:
+                        return None if u[0] == "IGNORAR" else _SEM2COL.get(u[1])
+                return fn(desc, monto)
+            return _f
+        CLSF = {"BBVA": _con_reglas("BBVA", _clf_bbva), "BANORTE": _con_reglas("BANORTE", _clf_banorte),
+                "INBURSA": _con_reglas("INBURSA", _clf_inbursa)}
 
         def leer_banco(ruta, banco):
             wb = openpyxl.load_workbook(ruta, read_only=True, data_only=True)
@@ -10910,7 +10941,7 @@ class WorkspaceWindow(PolizaNominaMixin, tk.Toplevel):
                 if col_ab is None:
                     nc.append({"fecha":fecha,"banco":banco,"desc":desc[:80],"monto":monto})
                 else:
-                    ok.append({"fecha":fecha,"banco":banco,"ref":f"DEPOSITOS {banco}",
+                    ok.append({"fecha":fecha,"banco":banco,"ref":f"DEPOSITOS {banco} {_COL2LBL.get(col_ab, '')}".strip(),
                                "desc":desc,"monto":monto,
                                "col_cargo":CARGO_COL[banco],"col_abono":col_ab})
             return ok, nc

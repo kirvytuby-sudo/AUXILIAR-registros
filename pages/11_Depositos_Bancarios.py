@@ -286,10 +286,9 @@ def generar_excel(registros: list, plantilla=None) -> bytes:
                 if _cta and _banco:
                     for _key in ("BANORTE", "BBVA", "INBURSA"):
                         if _key in _banco and not any(c["banco"] == _key for c in cargos_list):
-                            # Siempre usar el número de cuenta del diccionario CARGOS
-                            # (la plantilla puede tener cuentas desactualizadas)
-                            _cta_final = CARGOS.get(_key, (_cta,))[0]
-                            cargos_list.append({"banco": _key, "cuenta": _cta_final, "col": 0})
+                            # La cuenta de cargo es la que trae la PLANTILLA (hoja CUENTAS):
+                            # cada empresa usa números distintos para BBVA/Inbursa.
+                            cargos_list.append({"banco": _key, "cuenta": _cta, "col": 0})
                             break
                 # ABONOS (cols 4-5)
                 _cta_ab  = str(_row[3] or "").strip() if len(_row) > 3 else ""
@@ -308,6 +307,26 @@ def generar_excel(registros: list, plantilla=None) -> bytes:
         wb = openpyxl.Workbook()
         ws = wb.active
         ws.title = "POLIZA"
+
+    # Banco con movimientos que NO está en la hoja CUENTAS de la plantilla:
+    # se agrega con cuenta vacía (para no perder el importe) y se avisa.
+    if plantilla is not None and cargos_list:
+        for _b in sorted({r["banco"] for r in registros}):
+            if not any(c["banco"] == _b for c in cargos_list):
+                cargos_list.append({"banco": _b, "cuenta": "", "col": 0})
+                st.warning(f"⚠️ {_b} no está en la hoja CUENTAS de la plantilla: "
+                           f"se agregó su columna sin número de cuenta. Agrégalo a CUENTAS (col. A-B).")
+
+    # Destinos usados que NO existen en CUENTAS de la plantilla: se agrega la columna
+    # (cuenta vacía) para que la póliza cuadre, y se avisa.
+    if plantilla is not None and abonos_raw:
+        _ya = {a["sem_col"] for a in abonos_raw if a["sem_col"] is not None}
+        for _sc in sorted({r["col_abono"] for r in registros if r.get("col_abono") is not None} - _ya):
+            _def = COL_ABONO_IDX.get(_sc)
+            if _def:
+                abonos_raw.append({"cuenta": "", "nombre": _def["nombre"], "sem_col": _sc})
+                st.warning(f"⚠️ El destino «{_def['nombre'].strip()}» no está en la hoja CUENTAS de la plantilla: "
+                           f"se agregó su columna sin número de cuenta. Agrégalo a CUENTAS (col. D-E).")
 
     # Defaults si no hay plantilla o CUENTAS vacía
     if not cargos_list:

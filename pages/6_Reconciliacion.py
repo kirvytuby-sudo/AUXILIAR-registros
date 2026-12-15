@@ -462,14 +462,14 @@ with col1:
 with col2:
     _col_lbl, _col_btn = st.columns([5, 1])
     with _col_lbl:
-        st.markdown("**📂 CSV(s) de ventas**  — acepta CSV individuales o un ZIP con todos", unsafe_allow_html=True)
+        st.markdown("**📂 CSV(s) / Excel de ventas**  — acepta CSV o .xlsx individuales, o un ZIP con todos", unsafe_allow_html=True)
     with _col_btn:
         if st.button("🗑 Limpiar", key="btn_limpiar_csv", help="Quitar todos los CSV cargados"):
             st.session_state.csv_key += 1
             st.rerun()
     csv_files_arch = st.file_uploader(
         "CSV individuales o ZIP",
-        type=["csv", "zip"],
+        type=["csv", "xlsx", "zip"],
         accept_multiple_files=True,
         label_visibility="collapsed",
         key=f"csv_uploader_arch_{st.session_state.csv_key}",
@@ -479,6 +479,38 @@ with col2:
         st.warning(f"⚠️ {n_csv_ind} CSVs individuales — recomendado: comprime en un ZIP para evitar errores.", icon="⚠️")
 
 # Extraer CSVs de ZIPs
+def _xlsx_a_csv(raw):
+    """Convierte un 'Informe de Reconciliación' en Excel (.xlsx) al mismo texto CSV
+    que exporta el sistema (latin-1), para usar el mismo lector."""
+    import openpyxl as _opx
+    from datetime import datetime as _dt, date as _d
+    ws = _opx.load_workbook(io.BytesIO(raw), data_only=True).worksheets[0]
+    buf = io.StringIO()
+    w = _csv_mod.writer(buf, quoting=_csv_mod.QUOTE_ALL, lineterminator="\n")
+    for fila in ws.iter_rows(values_only=True):
+        celdas = []
+        for v in fila:
+            if v is None:
+                celdas.append("")
+            elif isinstance(v, (_dt, _d)):
+                celdas.append(v.strftime("%d/%m/%Y"))
+            elif isinstance(v, bool):
+                celdas.append(str(v))
+            elif isinstance(v, (int, float)):
+                celdas.append(repr(round(float(v), 6)))
+            else:
+                celdas.append(str(v))
+        while celdas and celdas[-1] == "":
+            celdas.pop()
+        if not celdas:
+            buf.write("\n")
+        elif len(celdas) == 1:
+            buf.write(celdas[0] + "\n")      # títulos/secciones: texto suelto, como en el CSV
+        else:
+            w.writerow(celdas)
+    return buf.getvalue().encode("latin-1", errors="replace")
+
+
 def _extraer_csvs(archivos):
     resultado = {}
     for f in (archivos or []):
@@ -487,13 +519,22 @@ def _extraer_csvs(archivos):
             try:
                 with zipfile.ZipFile(io.BytesIO(raw)) as zf:
                     for nombre in zf.namelist():
-                        if nombre.lower().endswith(".csv") and not nombre.startswith("__MACOSX"):
-                            base = nombre.rsplit("/", 1)[-1]
+                        if nombre.startswith("__MACOSX") or "~$" in nombre:
+                            continue
+                        base = nombre.rsplit("/", 1)[-1]
+                        if nombre.lower().endswith(".csv"):
                             resultado[base] = zf.read(nombre)
+                        elif nombre.lower().endswith(".xlsx"):
+                            resultado[base + ".csv"] = _xlsx_a_csv(zf.read(nombre))
             except Exception as _ze:
                 st.warning(f"No se pudo leer ZIP {f.name}: {_ze}")
         elif f.name.lower().endswith(".csv"):
             resultado[f.name] = raw
+        elif f.name.lower().endswith(".xlsx"):
+            try:
+                resultado[f.name + ".csv"] = _xlsx_a_csv(raw)
+            except Exception as _xe:
+                st.warning(f"No se pudo leer {f.name}: {_xe}")
     return resultado
 
 csv_files = list(csv_files_arch or [])

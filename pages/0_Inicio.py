@@ -677,30 +677,32 @@ try:
             })
         if _filas:
             _filas.sort(key=lambda x: (x["fecha"], x["emp"]))
-            _W = [3.2, 2.2, 0.9, 1.1, 1.6, 1.2, 0.6]
-            _hd = st.columns(_W)
-            for _c, _t in zip(_hd, ["Empresa", "RFC", "6° díg.", "Días háb.", "Fecha límite", "Estado", ""]):
-                _c.markdown(f"<span style='font-size:.72rem;font-weight:700;color:#64748B'>{_t}</span>",
-                            unsafe_allow_html=True)
-            for _f in _filas:
-                _cs = st.columns(_W)
-                _cs[0].markdown(f"<span style='font-size:.85rem'>{_f['emp']}</span>", unsafe_allow_html=True)
-                _cs[1].markdown(f"<span style='font-size:.85rem'>{_f['rfc']}</span>", unsafe_allow_html=True)
-                _cs[2].markdown(f"<span style='font-size:.85rem'>{_f['dig']}</span>", unsafe_allow_html=True)
-                _cs[3].markdown(f"<span style='font-size:.85rem'>+{_f['ex']}</span>", unsafe_allow_html=True)
-                _cs[4].markdown(f"<span style='font-size:.85rem'>{_f['fecha'].strftime('%d/%m/%Y')}</span>",
-                                unsafe_allow_html=True)
-                _cs[5].markdown(f"<span style='font-size:.85rem'>{_f['est']}</span>", unsafe_allow_html=True)
-                if _cs[6].button("🗑️", key=f"inicio_del_{_f['key']}", help=f"Quitar {_f['emp'] or _f['rfc']}"):
-                    _ses = st.session_state.get("boveda_empresas", {})
-                    if _f["key"] in _ses:
-                        _ses.pop(_f["key"], None)
-                        st.session_state["boveda_empresas"] = _ses
+            import pandas as _pd
+            _dfe = _pd.DataFrame([{
+                "Empresa": _f["emp"], "RFC": _f["rfc"], "6° dígito": _f["dig"],
+                "Días hábiles extra": _f["ex"], "Fecha límite": _f["fecha"].strftime("%d/%m/%Y"),
+                "Estado": _f["est"], "🗑️ Quitar": False, "_k": _f["key"]} for _f in _filas])
+            _ed = st.data_editor(
+                _dfe, hide_index=True, use_container_width=True, key="inicio_bv_tabla",
+                disabled=["Empresa", "RFC", "6° dígito", "Días hábiles extra", "Fecha límite", "Estado"],
+                column_config={
+                    "_k": None,
+                    "🗑️ Quitar": st.column_config.CheckboxColumn(
+                        "🗑️ Quitar", help="Marca para quitar esta empresa de la lista", width="small"),
+                })
+            _marc = _ed.loc[_ed["🗑️ Quitar"], "_k"].tolist()
+            if _marc:
+                _ses = st.session_state.get("boveda_empresas", {})
+                for _kq in _marc:
+                    if _kq in _ses:
+                        _ses.pop(_kq, None)
                     else:   # viene de Secrets: solo se oculta en esta sesión
-                        st.session_state.setdefault("inicio_bv_ocultas", set()).add(_f["key"])
-                    st.rerun()
+                        st.session_state.setdefault("inicio_bv_ocultas", set()).add(_kq)
+                st.session_state["boveda_empresas"] = _ses
+                st.session_state.pop("inicio_bv_tabla", None)
+                st.rerun()
             st.caption(f"Declaración {_MESES[_ref_m]} {_ref_y} · {len(_filas)} empresa(s). "
-                       "🗑️ la quita de la lista (solo en esta sesión).")
+                       "Marca 🗑️ al final del renglón para quitarla (solo en esta sesión).")
         else:
             st.caption("No se encontraron RFC válidos en la bóveda.")
 

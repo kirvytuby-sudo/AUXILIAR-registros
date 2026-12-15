@@ -493,6 +493,21 @@ if _guardadas:
     st.subheader("🔐 Empresas guardadas")
     st.caption("Marca las empresas y genera. (Vienen de tu bóveda, de los Secrets o de la base de datos.)")
 
+    # ── Pasar todas las guardadas a la bóveda (.efirmas) ─────────────────────
+    with st.expander(f"📦 Pasar estas {len(_guardadas)} empresa(s) a mi bóveda (archivo .efirmas)"):
+        st.caption("Crea un solo archivo cifrado con todas las empresas guardadas, con la clave maestra que elijas.")
+        _pb1 = st.text_input("Clave maestra (mínimo 6 caracteres)", type="password", key="pb_k1")
+        _pb2 = st.text_input("Repite la clave maestra", type="password", key="pb_k2")
+        if _pb1 and (_pb1 != _pb2 or len(_pb1) < 6):
+            st.warning("Las claves no coinciden o son muy cortas.")
+        elif _pb1:
+            _pq = {k: {"nombre": str(v.get("nombre", k)), "cer_b64": v["cer_b64"],
+                       "key_b64": v["key_b64"], "password": v.get("password", "")}
+                   for k, v in _guardadas.items() if v.get("cer_b64") and v.get("key_b64")}
+            st.download_button(f"📥 Descargar bóveda ({len(_pq)} empresa(s))",
+                               data=_bov.empaquetar(_pq, _pb1), file_name="MIS_EFIRMAS.efirmas",
+                               mime="application/octet-stream", type="primary", key="pb_dl")
+
     # ── Seleccionar / Deseleccionar todos ────────────────────────────────────
     _claves_ord = sorted(_guardadas.keys())
     _todos_marcados = all(st.session_state.get(f"sec_{c}", True) for c in _claves_ord)

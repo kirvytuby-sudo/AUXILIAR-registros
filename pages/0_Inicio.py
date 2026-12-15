@@ -638,6 +638,55 @@ try:
         else:
             st.caption("Escribe un RFC para calcular su fecha límite exacta.")
 
+    # ── Fechas exactas de TODAS mis empresas (bóveda de e.firmas / Secrets) ──
+    st.markdown("**🏢 Mis empresas (desde mi bóveda):**")
+    _emp_bv = dict(st.session_state.get("boveda_empresas", {}))
+    try:
+        for _k, _v in dict(st.secrets.get("empresas", {}) or {}).items():
+            _emp_bv.setdefault(_k, _v)
+    except Exception:
+        pass
+    if not _emp_bv:
+        with st.expander("🔑 Abrir mi bóveda de e.firmas para ver las fechas de todas mis empresas"):
+            _bv_f = st.file_uploader("Archivo .efirmas", type=["efirmas"], key="inicio_bv_file")
+            _bv_k = st.text_input("Clave maestra", type="password", key="inicio_bv_clave")
+            if st.button("🔓 Abrir bóveda", key="inicio_bv_abrir", disabled=not (_bv_f and _bv_k)):
+                try:
+                    import efirma_boveda as _bov
+                    st.session_state["boveda_empresas"] = _bov.abrir(_bv_f.getvalue(), _bv_k)
+                    st.rerun()
+                except ValueError as _eb:
+                    st.error(str(_eb))
+    else:
+        _filas = []
+        for _rf, _dd in _emp_bv.items():
+            _rfc_e = str(_rf).strip().upper()
+            _dg = [c for c in _rfc_e if c.isdigit()]
+            if len(_dg) < 6:
+                continue
+            _ex_e = _DIG_EXTRA[int(_dg[5])]
+            _fl_e = _flim(_dec_y, _dec_m, _ex_e)
+            _dr_e = (_fl_e - _hoy).days
+            _filas.append({
+                "Empresa": str((_dd or {}).get("nombre", "") or "")[:45],
+                "RFC": _rfc_e,
+                "6° dígito": int(_dg[5]),
+                "Días hábiles extra": _ex_e,
+                "Fecha límite": _fl_e,
+                "Días": _dr_e,
+                "Estado": ("✅ Venció" if _dr_e < 0 else "🔴 ¡HOY!" if _dr_e == 0 else
+                           f"🔴 {_dr_e}d" if _dr_e <= 3 else f"🟡 {_dr_e}d" if _dr_e <= 8 else f"🟢 {_dr_e}d"),
+            })
+        if _filas:
+            _filas.sort(key=lambda x: (x["Fecha límite"], x["Empresa"]))
+            import pandas as _pd
+            _dfe = _pd.DataFrame(_filas).drop(columns=["Días"])
+            _dfe["Fecha límite"] = _dfe["Fecha límite"].apply(lambda d: d.strftime("%d/%m/%Y"))
+            st.dataframe(_dfe, use_container_width=True, hide_index=True)
+            st.caption(f"Declaración {_MESES[_ref_m]} {_ref_y} · {len(_filas)} empresa(s) de tu bóveda.")
+        else:
+            st.caption("No se encontraron RFC válidos en la bóveda.")
+
     st.markdown("---")
     _dyp_done = True
 except Exception as _e:

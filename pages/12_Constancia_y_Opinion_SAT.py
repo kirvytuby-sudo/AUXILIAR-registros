@@ -463,10 +463,35 @@ empresas = []          # lista final: guardadas seleccionadas + subidas manualme
 toml_empresas = {}     # para el generador de Secrets (solo manuales)
 
 # ─── 0. Empresas guardadas en Secrets ─────────────────────────────────────────
-_guardadas = _sb_load_empresas() if _USE_SUPABASE else (_get_secret("empresas", {}) or {})
+import efirma_boveda as _bov
+
+_guardadas = dict(_sb_load_empresas() if _USE_SUPABASE else (_get_secret("empresas", {}) or {}))
+_guardadas.update(st.session_state.get("boveda_empresas", {}))   # las abiertas desde el archivo .efirmas
+
+# ─── 0a. Bóveda: UN archivo cifrado + UNA clave (la forma más fácil de guardar) ─
+with st.expander("🔑 Abrir mi bóveda de e.firmas (archivo .efirmas + clave maestra)",
+                 expanded=not _guardadas):
+    st.caption("Si ya guardaste tus e.firmas en un archivo **.efirmas**, súbelo y escribe tu clave maestra: "
+               "se cargan todas las empresas con sus contraseñas, sin subir .cer/.key uno por uno.")
+    _bv_c1, _bv_c2 = st.columns([3, 2])
+    with _bv_c1:
+        _bv_file = st.file_uploader("Archivo .efirmas", type=["efirmas"], key="bv_file")
+    with _bv_c2:
+        _bv_clave = st.text_input("Clave maestra", type="password", key="bv_clave")
+    if st.button("🔓 Abrir bóveda", key="bv_abrir", disabled=not (_bv_file and _bv_clave)):
+        try:
+            _abiertas = _bov.abrir(_bv_file.getvalue(), _bv_clave)
+            st.session_state["boveda_empresas"] = _abiertas
+            st.session_state["boveda_clave"] = _bv_clave
+            st.rerun()
+        except ValueError as _e:
+            st.error(str(_e))
+    if st.session_state.get("boveda_empresas"):
+        st.success(f"✅ Bóveda abierta: {len(st.session_state['boveda_empresas'])} empresa(s).")
+
 if _guardadas:
     st.subheader("🔐 Empresas guardadas")
-    st.caption("Estas e.firmas están guardadas en los Secrets de la app — solo marca y genera.")
+    st.caption("Marca las empresas y genera. (Vienen de tu bóveda, de los Secrets o de la base de datos.)")
 
     # ── Seleccionar / Deseleccionar todos ────────────────────────────────────
     _claves_ord = sorted(_guardadas.keys())
@@ -564,7 +589,12 @@ if _guardadas:
     with _col_qbtn:
         if st.button("🗑️ Quitar", key="btn_del_emp",
                      use_container_width=True, type="primary"):
-            if _USE_SUPABASE:
+            if _esel in st.session_state.get("boveda_empresas", {}):
+                st.session_state["boveda_empresas"].pop(_esel, None)
+                st.info("Se quitó de la sesión. Para quitarla del archivo, vuelve a guardar la bóveda "
+                        "(sección «Guardar en mi bóveda»).")
+                st.rerun()
+            elif _USE_SUPABASE:
                 if _sb_delete_empresa(_esel):
                     st.success(f"✅ Empresa {_esel} eliminada.")
                     st.rerun()
@@ -677,7 +707,32 @@ elif keys and not cers:
 
 # ─── 2.5 Generador de Secrets (guardar para siempre) ──────────────────────────
 if toml_empresas:
-    with st.expander("💾 Guardar estas empresas para no subirlas cada vez"):
+    with st.expander("💾 Guardar en mi bóveda (archivo cifrado) — lo más fácil", expanded=True):
+        st.markdown("Se crea **un solo archivo `.efirmas`** con todas tus empresas (cifrado con una clave maestra "
+                    "que tú eliges). La próxima vez solo subes ese archivo y escribes la clave. "
+                    "Guárdalo donde quieras (PC, USB, tu correo): sin la clave no sirve.")
+        _bv_k1 = st.text_input("Clave maestra (mínimo 6 caracteres)", type="password", key="bv_nueva1")
+        _bv_k2 = st.text_input("Repite la clave maestra", type="password", key="bv_nueva2")
+        _sin_pwd_bv = [r for r, d in toml_empresas.items() if not d["pwd"]]
+        if _sin_pwd_bv:
+            st.caption(f"⚠️ Sin contraseña de e.firma: {', '.join(_sin_pwd_bv)} (se guardarán sin contraseña).")
+        if _bv_k1 and _bv_k1 != _bv_k2:
+            st.warning("Las claves no coinciden.")
+        elif _bv_k1 and len(_bv_k1) < 6:
+            st.warning("La clave maestra debe tener al menos 6 caracteres.")
+        elif _bv_k1:
+            _paquete = {k: dict(v) for k, v in st.session_state.get("boveda_empresas", {}).items()}
+            for _r, _d in toml_empresas.items():
+                _paquete[_r] = {"nombre": _d["nombre"],
+                                "cer_b64": base64.b64encode(_d["cer"]).decode(),
+                                "key_b64": base64.b64encode(_d["key"]).decode(),
+                                "password": _d["pwd"]}
+            st.download_button(f"📥 Descargar mi bóveda ({len(_paquete)} empresa(s))",
+                               data=_bov.empaquetar(_paquete, _bv_k1),
+                               file_name="MIS_EFIRMAS.efirmas", mime="application/octet-stream",
+                               type="primary", key="bv_dl")
+            st.caption("Guarda ese archivo. Si ya tenías una bóveda abierta, este archivo nuevo incluye las anteriores.")
+    with st.expander("☁️ Guardar en Secrets / base de datos (opción avanzada)"):
         if _USE_SUPABASE:
             st.markdown(
                 "Guarda las e.firmas **directamente en la base de datos** — "
@@ -812,8 +867,9 @@ with st.expander("❓ ¿Qué necesito? / Preguntas frecuentes"):
 - **e.firma (FIEL) vigente** de cada empresa: archivo **.cer**, archivo **.key** y su **contraseña**.
   *No sirve el CSD (certificado de sello digital) ni la Contraseña/CIEC.*
 - **¿Cómo guardo las empresas?** Sube las e.firmas una vez, abre
-  "💾 Guardar estas empresas…", copia el texto y pégalo en
-  **share.streamlit.io → tu app → Settings → Secrets**. Listo: aparecerán siempre.
+  "💾 Guardar en mi bóveda", elige una clave maestra y descarga **un solo archivo `.efirmas`**.
+  La próxima vez: "🔑 Abrir mi bóveda" → subes ese archivo + tu clave y listo (todas las empresas con sus contraseñas).
+  *(Opción avanzada: guardarlas en Secrets de Streamlit Cloud o en Supabase.)*
 - **Protege la app:** agrega `app_password = "tu_clave"` en los Secrets para que
   esta página pida clave antes de entrar.
 - Los documentos se generan directamente en los portales oficiales del SAT

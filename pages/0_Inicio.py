@@ -687,6 +687,40 @@ try:
         else:
             st.caption("No se encontraron RFC válidos en la bóveda.")
 
+        # ── Quitar empresas de la lista / bóveda ──────────────────────────────
+        _bv_ses = st.session_state.get("boveda_empresas", {})
+        with st.expander("🗑️ Quitar empresas de mi bóveda"):
+            _opts = sorted(_emp_bv.keys())
+            _quitar = st.multiselect(
+                "Empresas a quitar", _opts, key="inicio_bv_quitar",
+                format_func=lambda k: f"{k} — {str((_emp_bv[k] or {}).get('nombre', ''))[:40]}")
+            if st.button("🗑️ Quitar seleccionadas", key="inicio_bv_quitar_btn",
+                         type="primary", disabled=not _quitar):
+                _en_secrets = [k for k in _quitar if k not in _bv_ses]
+                for _k in _quitar:
+                    _bv_ses.pop(_k, None)
+                st.session_state["boveda_empresas"] = _bv_ses
+                st.session_state["inicio_bv_quitar"] = []
+                if _en_secrets:
+                    st.session_state["inicio_bv_aviso"] = (
+                        f"{', '.join(_en_secrets)}: están guardadas en Secrets de Streamlit; "
+                        "para quitarlas de forma definitiva bórralas también ahí.")
+                st.rerun()
+            if st.session_state.get("inicio_bv_aviso"):
+                st.warning(st.session_state.pop("inicio_bv_aviso"))
+            if _bv_ses:
+                st.caption("Esto solo la quita de esta sesión. Para que el cambio quede en tu archivo, "
+                           "descarga la bóveda actualizada (elige una clave maestra):")
+                _kn1 = st.text_input("Clave maestra", type="password", key="inicio_bv_nk1")
+                if _kn1 and len(_kn1) >= 6:
+                    import efirma_boveda as _bov2
+                    st.download_button(f"📥 Descargar bóveda actualizada ({len(_bv_ses)} empresa(s))",
+                                       data=_bov2.empaquetar(_bv_ses, _kn1),
+                                       file_name="MIS_EFIRMAS.efirmas",
+                                       mime="application/octet-stream", key="inicio_bv_dl")
+                elif _kn1:
+                    st.warning("La clave maestra debe tener al menos 6 caracteres.")
+
     st.markdown("---")
     _dyp_done = True
 except Exception as _e:

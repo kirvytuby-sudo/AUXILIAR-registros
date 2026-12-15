@@ -646,6 +646,8 @@ try:
             _emp_bv.setdefault(_k, _v)
     except Exception:
         pass
+    for _oc in st.session_state.get("inicio_bv_ocultas", set()):
+        _emp_bv.pop(_oc, None)
     if not _emp_bv:
         with st.expander("🔑 Abrir mi bóveda de e.firmas para ver las fechas de todas mis empresas"):
             _bv_f = st.file_uploader("Archivo .efirmas", type=["efirmas"], key="inicio_bv_file")
@@ -668,53 +670,48 @@ try:
             _fl_e = _flim(_dec_y, _dec_m, _ex_e)
             _dr_e = (_fl_e - _hoy).days
             _filas.append({
-                "Empresa": str((_dd or {}).get("nombre", "") or "")[:45],
-                "RFC": _rfc_e,
-                "6° dígito": int(_dg[5]),
-                "Días hábiles extra": _ex_e,
-                "Fecha límite": _fl_e,
-                "Días": _dr_e,
-                "Estado": ("✅ Venció" if _dr_e < 0 else "🔴 ¡HOY!" if _dr_e == 0 else
-                           f"🔴 {_dr_e}d" if _dr_e <= 3 else f"🟡 {_dr_e}d" if _dr_e <= 8 else f"🟢 {_dr_e}d"),
+                "key": _rf, "emp": str((_dd or {}).get("nombre", "") or "")[:45], "rfc": _rfc_e,
+                "dig": int(_dg[5]), "ex": _ex_e, "fecha": _fl_e,
+                "est": ("✅ Venció" if _dr_e < 0 else "🔴 ¡HOY!" if _dr_e == 0 else
+                        f"🔴 {_dr_e}d" if _dr_e <= 3 else f"🟡 {_dr_e}d" if _dr_e <= 8 else f"🟢 {_dr_e}d"),
             })
         if _filas:
-            _filas.sort(key=lambda x: (x["Fecha límite"], x["Empresa"]))
-            import pandas as _pd
-            _dfe = _pd.DataFrame(_filas).drop(columns=["Días"])
-            _dfe["Fecha límite"] = _dfe["Fecha límite"].apply(lambda d: d.strftime("%d/%m/%Y"))
-            st.dataframe(_dfe, use_container_width=True, hide_index=True)
-            st.caption(f"Declaración {_MESES[_ref_m]} {_ref_y} · {len(_filas)} empresa(s) de tu bóveda.")
+            _filas.sort(key=lambda x: (x["fecha"], x["emp"]))
+            _W = [3.2, 2.2, 0.9, 1.1, 1.6, 1.2, 0.6]
+            _hd = st.columns(_W)
+            for _c, _t in zip(_hd, ["Empresa", "RFC", "6° díg.", "Días háb.", "Fecha límite", "Estado", ""]):
+                _c.markdown(f"<span style='font-size:.72rem;font-weight:700;color:#64748B'>{_t}</span>",
+                            unsafe_allow_html=True)
+            for _f in _filas:
+                _cs = st.columns(_W)
+                _cs[0].markdown(f"<span style='font-size:.85rem'>{_f['emp']}</span>", unsafe_allow_html=True)
+                _cs[1].markdown(f"<span style='font-size:.85rem'>{_f['rfc']}</span>", unsafe_allow_html=True)
+                _cs[2].markdown(f"<span style='font-size:.85rem'>{_f['dig']}</span>", unsafe_allow_html=True)
+                _cs[3].markdown(f"<span style='font-size:.85rem'>+{_f['ex']}</span>", unsafe_allow_html=True)
+                _cs[4].markdown(f"<span style='font-size:.85rem'>{_f['fecha'].strftime('%d/%m/%Y')}</span>",
+                                unsafe_allow_html=True)
+                _cs[5].markdown(f"<span style='font-size:.85rem'>{_f['est']}</span>", unsafe_allow_html=True)
+                if _cs[6].button("🗑️", key=f"inicio_del_{_f['key']}", help=f"Quitar {_f['emp'] or _f['rfc']}"):
+                    _ses = st.session_state.get("boveda_empresas", {})
+                    if _f["key"] in _ses:
+                        _ses.pop(_f["key"], None)
+                        st.session_state["boveda_empresas"] = _ses
+                    else:   # viene de Secrets: solo se oculta en esta sesión
+                        st.session_state.setdefault("inicio_bv_ocultas", set()).add(_f["key"])
+                    st.rerun()
+            st.caption(f"Declaración {_MESES[_ref_m]} {_ref_y} · {len(_filas)} empresa(s). "
+                       "🗑️ la quita de la lista (solo en esta sesión).")
         else:
             st.caption("No se encontraron RFC válidos en la bóveda.")
 
-        # ── Quitar empresas de la lista / bóveda ──────────────────────────────
+        # ── Descargar la bóveda ya sin las empresas quitadas ──────────────────
         _bv_ses = st.session_state.get("boveda_empresas", {})
-        with st.expander("🗑️ Quitar empresas de mi bóveda"):
-            _opts = sorted(_emp_bv.keys())
-            _quitar = st.multiselect(
-                "Empresas a quitar", _opts, key="inicio_bv_quitar",
-                format_func=lambda k: f"{k} — {str((_emp_bv[k] or {}).get('nombre', ''))[:40]}")
-            if st.button("🗑️ Quitar seleccionadas", key="inicio_bv_quitar_btn",
-                         type="primary", disabled=not _quitar):
-                _en_secrets = [k for k in _quitar if k not in _bv_ses]
-                for _k in _quitar:
-                    _bv_ses.pop(_k, None)
-                st.session_state["boveda_empresas"] = _bv_ses
-                st.session_state["inicio_bv_quitar"] = []
-                if _en_secrets:
-                    st.session_state["inicio_bv_aviso"] = (
-                        f"{', '.join(_en_secrets)}: están guardadas en Secrets de Streamlit; "
-                        "para quitarlas de forma definitiva bórralas también ahí.")
-                st.rerun()
-            if st.session_state.get("inicio_bv_aviso"):
-                st.warning(st.session_state.pop("inicio_bv_aviso"))
-            if _bv_ses:
-                st.caption("Esto solo la quita de esta sesión. Para que el cambio quede en tu archivo, "
-                           "descarga la bóveda actualizada (elige una clave maestra):")
-                _kn1 = st.text_input("Clave maestra", type="password", key="inicio_bv_nk1")
+        if _bv_ses:
+            with st.expander("💾 Guardar mi bóveda actualizada (sin las que quité)"):
+                _kn1 = st.text_input("Clave maestra (mínimo 6 caracteres)", type="password", key="inicio_bv_nk1")
                 if _kn1 and len(_kn1) >= 6:
                     import efirma_boveda as _bov2
-                    st.download_button(f"📥 Descargar bóveda actualizada ({len(_bv_ses)} empresa(s))",
+                    st.download_button(f"📥 Descargar bóveda ({len(_bv_ses)} empresa(s))",
                                        data=_bov2.empaquetar(_bv_ses, _kn1),
                                        file_name="MIS_EFIRMAS.efirmas",
                                        mime="application/octet-stream", key="inicio_bv_dl")

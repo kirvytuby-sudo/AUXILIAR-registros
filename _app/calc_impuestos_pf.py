@@ -229,7 +229,7 @@ _KW_CARGA = ('TRACTOCAMION','TRACTOCAMIÓN','TRACTO CAMION','CAMION DE CARGA','C
 _KW_ELEC  = ('ELECTRIC','ELÉCTRIC','HIBRID','HÍBRID','HYBRID','TESLA','BYD ','PLUG-IN','PLUG IN',' EV ')
 _KW_VEH   = ('AUTOMOVIL','AUTOMÓVIL','VEHICULO','VEHÍCULO','CAMIONETA','SEDAN','SEDÁN','SUV','PICK UP','PICK-UP','PICKUP','HATCHBACK')
 _KW_NO_VEH = ('REFACCION','REFACCIÓN','ACCESORIO','LLANTA','MANTENIMIENTO','REPARACION','REPARACIÓN','SERVICIO','SEGURO',
-              'RENTA','ARRENDAMIENTO','GASOLINA','DIESEL','LUBRICANTE','ACEITE','BATERIA','BATERÍA','PLACAS','TENENCIA')
+              'RENTA','ARRENDAMIENTO','LUBRICANTE','ACEITE','BATERIA','BATERÍA','PLACAS','TENENCIA')
 MIN_VEHICULO = 50_000.0
 
 
@@ -633,7 +633,12 @@ def calcular_impuestos(rfc: str, year: int,
         if g['tipo'] not in ('I','E'): continue
         # Solo facturas donde el RFC emisor ≠ contribuyente (son gastos)
         if g['rfc_e'].upper() == rfc.upper(): continue
+        if g['tipo'] == 'E':
+            # CFDI de egreso recibido (nota de crédito, aplicación de anticipo): REDUCE la deducción y el IVA acreditable
+            g = dict(g, sub=-g['sub'], iva=-g['iva'], total=-g['total'])
         cls, motivo, factor = clasificar_gasto(g['conc'], g['nom_e'])
+        if g['tipo'] == 'E' and cls not in ('DEDUCIBLE', 'PARCIAL_DED'):
+            continue          # egreso de un gasto que ya no se dedujo: no hay nada que restar
         row = dict(mes=g['mes'], fecha=g['fecha'], folio=g['folio_full'],
                    nom_e=g['nom_e'], sub=g['sub'], iva=g['iva'],
                    total=g['total'], conc=g['conc'],

@@ -34,3 +34,29 @@ def test_compra_vehiculos():
         out = os.path.join(d, "x.xlsx")
         c.generar_excel(res, em, ded, noded, "GOFC7909293X6", "Prueba", 2026, out, log=lambda *a: None)
         assert os.path.getsize(out) > 1000
+
+
+def _xml_g(i, mes, tipo, sub, iva, desc, clave, fp="04", metodo="PUE"):
+    return f'''<?xml version="1.0" encoding="UTF-8"?>
+<cfdi:Comprobante xmlns:cfdi="http://www.sat.gob.mx/cfd/4" xmlns:tfd="http://www.sat.gob.mx/TimbreFiscalDigital" Version="4.0" Serie="A" Folio="{i}" Fecha="2026-{mes:02d}-30T10:00:00" SubTotal="{sub}" Total="{round(sub+iva,2)}" TipoDeComprobante="{tipo}" MetodoPago="{metodo}" FormaPago="{fp}">
+<cfdi:Emisor Rfc="IMO010101AAA" Nombre="IZTACALCO MOTORS"/><cfdi:Receptor Rfc="GOFC7909293X6" Nombre="C"/>
+<cfdi:Conceptos><cfdi:Concepto ClaveProdServ="{clave}" Descripcion="{desc}" Importe="{sub}"/></cfdi:Conceptos>
+<cfdi:Impuestos TotalImpuestosTrasladados="{iva}"><cfdi:Traslados><cfdi:Traslado Impuesto="002" Importe="{iva}"/></cfdi:Traslados></cfdi:Impuestos>
+<cfdi:Complemento><tfd:TimbreFiscalDigital UUID="00000000-0000-0000-0000-00000000010{i}"/></cfdi:Complemento></cfdi:Comprobante>'''
+
+
+def test_vehiculo_con_anticipo_y_egreso():
+    """Anticipo (I) + aplicación de anticipo (E) + factura final (I): el anticipo y el egreso se anulan."""
+    with tempfile.TemporaryDirectory() as d:
+        rec, emi = os.path.join(d, "rec"), os.path.join(d, "emi")
+        os.makedirs(rec); os.makedirs(emi)
+        docs = [("I", 215517.24, 34482.76, "Anticipo del bien o servicio", "84111506"),
+                ("E", 215517.24, 34482.76, "Aplicación de Anticipo", "84111506"),
+                ("I", 1282931.03, 42068.97, "Modelo SUBURBAN Modelo2023 Clave vehicular:0038315 GASOLINA", "25101503")]
+        for i, (t, s, v, desc, k) in enumerate(docs, 1):
+            open(os.path.join(rec, f"{i}.xml"), "w").write(_xml_g(i, 11, t, s, v, desc, k))
+        res, em, ded, noded = c.calcular_impuestos("GOFC7909293X6", 2026, carpetas_xml_emit=[emi],
+                                                   carpetas_xml_rec=[rec], verificar_vigencia=False, log=lambda *a: None)
+        nov, dic = res[10], res[11]
+        assert nov["ded_m"] == 3645.83 and dic["ded_m"] == 3645.83          # solo depreciación sobre $175,000
+        assert nov["iva_acred"] == round(42068.97 * 175000 / 1282931.03, 2)  # IVA proporcional; anticipo y egreso se anulan

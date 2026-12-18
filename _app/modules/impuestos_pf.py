@@ -109,6 +109,22 @@ class ImpuestosPFMixin:
         row(cf, 'Nombre/Razón social:', self._ipf_nombre, 40)
         row(cf, 'Año fiscal:', self._ipf_year, 6)
 
+        # ── Hoja de trabajo del mes anterior (opcional)
+        pf = tk.LabelFrame(inner, text=' Hoja de trabajo del mes anterior (opcional) ', bg=COLOR_F,
+                           font=('Arial',9,'bold'))
+        pf.pack(fill='x', **PAD)
+        self._ipf_prev = tk.StringVar(value='')
+        pr = tk.Frame(pf, bg=COLOR_F); pr.pack(fill='x', padx=4, pady=2)
+        tk.Entry(pr, textvariable=self._ipf_prev, width=60, font=('Arial',8),
+                 state='readonly').pack(side='left', padx=2)
+        tk.Button(pr, text='📒 Seleccionar Excel...', command=self._ipf_elegir_prev,
+                  bg=COLOR_AZ, fg='white', font=('Arial',8), relief='flat', padx=6).pack(side='left', padx=2)
+        tk.Button(pr, text='✕ Quitar', command=lambda: self._ipf_prev.set(''),
+                  bg='#7F1D1D', fg='white', font=('Arial',8), relief='flat', padx=6).pack(side='left', padx=2)
+        tk.Label(pf, text='Excel que generó este módulo el mes anterior: solo agrega los XML del mes nuevo y los '
+                          'acumulados de ISR/IVA siguen consecutivos.',
+                 bg=COLOR_F, font=('Arial',8), fg='#475569', anchor='w').pack(fill='x', padx=6, pady=(0,3))
+
         # ── XMLs Emitidos
         def _section(parent, titulo, lista_var, btn_carpeta_cmd, btn_arch_cmd):
             sf = tk.LabelFrame(parent, text=f' {titulo} ', bg=COLOR_F, font=('Arial',9,'bold'))
@@ -180,6 +196,12 @@ class ImpuestosPFMixin:
                   bg='#14532D', fg='white', font=('Arial',10,'bold'),
                   relief='flat', pady=8).pack(fill='x', padx=8, pady=8)
 
+    def _ipf_elegir_prev(self):
+        f = filedialog.askopenfilename(title='Hoja de trabajo del mes anterior',
+                                       filetypes=[('Excel','*.xlsx'),('Todos','*.*')])
+        if f:
+            self._ipf_prev.set(f)
+
     # ── Helpers de listas ────────────────────────────────────────────────────
     def _ipf_add_folder(self, lista_var, ext='*'):
         d = filedialog.askdirectory(title='Seleccionar carpeta')
@@ -218,8 +240,9 @@ class ImpuestosPFMixin:
         ban   = list(self._ipf_banorte_list.get())
         inb   = list(self._ipf_inbursa_list.get())
 
-        if not (emit or rec):
-            messagebox.showwarning('Aviso', 'Agrega al menos una carpeta/archivo XML'); return
+        prev = self._ipf_prev.get().strip() or None
+        if not (emit or rec or prev):
+            messagebox.showwarning('Aviso', 'Agrega al menos una carpeta/archivo XML (o la hoja del mes anterior)'); return
 
         # destino
         res_dir = self._resultados_dir(f'Impuestos_PF_{rfc}_{year}')
@@ -241,6 +264,7 @@ class ImpuestosPFMixin:
                     excels_banorte=ban if ban else None,
                     excels_inbursa=inb if inb else None,
                     verificar_vigencia=verificar,
+                    hoja_anterior=prev,
                     log=lambda t: self.after(0, self._log, t))
                 generar_excel(res, emit_log, ded_log, no_ded_log,
                               rfc, nombre, year, out_path,

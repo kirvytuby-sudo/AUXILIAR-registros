@@ -780,6 +780,26 @@ def calcular_impuestos(rfc: str, year: int,
 # ─────────────────────────────────────────────────────────────────────────────
 #  GENERACIÓN EXCEL
 # ─────────────────────────────────────────────────────────────────────────────
+def _pp(g) -> str:
+    """'PUE' / 'PPD' del CFDI (MetodoPago); vacío si no aplica (p. ej. filas de depreciación)."""
+    m = str((g or {}).get('metodo_pago', '') or '').upper()
+    return m if m in ('PUE', 'PPD') else ''
+
+
+def _pp_celda(ws, row, col, g, border):
+    """Escribe PUE (verde) o PPD (ámbar, negritas) en la celda."""
+    from openpyxl.styles import PatternFill, Font, Alignment
+    v = _pp(g)
+    c = ws.cell(row, col, v or None)
+    c.alignment = Alignment(horizontal='center', vertical='center')
+    c.border = border
+    if v == 'PPD':
+        c.fill = PatternFill('solid', fgColor='FDE68A'); c.font = Font(name='Arial', size=8, bold=True, color='92400E')
+    elif v == 'PUE':
+        c.fill = PatternFill('solid', fgColor='D1FAE5'); c.font = Font(name='Arial', size=8, bold=True, color='065F46')
+    return c
+
+
 def generar_excel(results, emitidas_log, ded_log, no_ded_log,
                   rfc, nombre, year, out_path, log=print):
     """Genera el libro Excel completo y lo guarda en out_path."""
@@ -1306,13 +1326,13 @@ def generar_excel(results, emitidas_log, ded_log, no_ded_log,
 
     # ══ GASTOS DEDUCIBLES (con subtotales por mes) ════════════════════════════
     ws4 = wb.create_sheet('GASTOS DEDUCIBLES')
-    _GD_COLS = 8
+    _GD_COLS = 9
     title(ws4, _GD_COLS, 1, f'GASTOS DEDUCIBLES {year} — {len(ded_log)} facturas', Vd)
     title(ws4, _GD_COLS, 2,
           'Art. 103 LISR | Deducciones autorizadas Regimen 612 | Consumo/restaurante al 8.5% Art.28 fr.XX',
           Vd, 8)
     ws4.row_dimensions[2].height = 14
-    _hdrs4 = ['MES','FECHA','FOLIO','PROVEEDOR / EMISOR','SUBTOTAL DED.','IVA ACRED.','CONCEPTO / NOTA','MÉTODO/FORMA PAGO']
+    _hdrs4 = ['MES','FECHA','FOLIO','PROVEEDOR / EMISOR','SUBTOTAL DED.','IVA ACRED.','CONCEPTO / NOTA','MÉTODO/FORMA PAGO','PUE / PPD']
     for _ci4h, _h4 in enumerate(_hdrs4, 1):
         _c4=ws4.cell(3,_ci4h,_h4)
         _c4.fill=Vd; _c4.font=f(True,'FFFFFF',8); _c4.alignment=CC; _c4.border=BD
@@ -1332,6 +1352,7 @@ def generar_excel(results, emitidas_log, ded_log, no_ded_log,
         _c6.fill=Vd; _c6.font=f(True,'FFFFFF',9); _c6.number_format=MXN; _c6.alignment=RR; _c6.border=BD
         ws.cell(row_n,7).fill=Vd; ws.cell(row_n,7).border=BD
         ws.cell(row_n,8).fill=Vd; ws.cell(row_n,8).border=BD
+        ws.cell(row_n,9).fill=Vd; ws.cell(row_n,9).border=BD
         ws.row_dimensions[row_n].height = 16
 
     _rows4 = sorted(ded_log, key=lambda x:(x['mes'],x['fecha']))
@@ -1375,6 +1396,7 @@ def generar_excel(results, emitidas_log, ded_log, no_ded_log,
         for _ci4d, (_v4, _fmt4d) in enumerate(_rv4, 1):
             put(ws4, _row4, _ci4d, _v4, fill=_bg4,
                 align=LL if _ci4d in(1,2,3,4,7,8) else RR, fmt=_fmt4d)
+        _pp_celda(ws4, _row4, 9, _g4, BD)
         ws4.row_dimensions[_row4].height = 13
         _mes_buf4.append(_g4)
         _row4 += 1
@@ -1391,24 +1413,24 @@ def generar_excel(results, emitidas_log, ded_log, no_ded_log,
         _c5t.font=f(True,'FFFFFF',9); _c5t.fill=Blk; _c5t.number_format=MXN; _c5t.alignment=RR; _c5t.border=BD
         _c6t = ws4.cell(_tr4, 6, f'=SUMPRODUCT(--(LEN($A$4:$A{_tr4-1})=3),($F$4:$F{_tr4-1}))')
         _c6t.font=f(True,'FFFFFF',9); _c6t.fill=Blk; _c6t.number_format=MXN; _c6t.alignment=RR; _c6t.border=BD
-        for _ci4t in [2,3,4,7,8]:
+        for _ci4t in [2,3,4,7,8,9]:
             ws4.cell(_tr4,_ci4t).fill=Blk; ws4.cell(_tr4,_ci4t).border=BD
         ws4.row_dimensions[_tr4].height = 18
 
-    for _ci4w, _w4 in enumerate([9,11,12,40,14,13,52,32], 1):
+    for _ci4w, _w4 in enumerate([9,11,12,40,14,13,52,32,9], 1):
         ws4.column_dimensions[get_column_letter(_ci4w)].width = _w4
 
 
     # ══ INGRESOS DETALLE (fuente editable para CÁLCULO ISR e IVA) ═══════════════
     FILL_ING = PatternFill('solid',fgColor='1E3A8A')
     ws_id = wb.create_sheet('INGRESOS DETALLE')
-    _ID_COLS = 11
+    _ID_COLS = 12
     title(ws_id, _ID_COLS, 1, f'INGRESOS DETALLE {year} — facturas emitidas', FILL_ING)
     title(ws_id, _ID_COLS, 2,
           'Edita SUBTOTAL (col G) o IVA (col H) → CÁLCULO ISR/IVA y CÉDULA se recalculan',
           Az2, 8)
     ws_id.row_dimensions[2].height = 14
-    _hdrs_id = ['MES','FECHA','SERIE','FOLIO','CLIENTE','RFC','SUBTOTAL','IVA','RET.ISR','RET.IVA','TOTAL']
+    _hdrs_id = ['MES','FECHA','SERIE','FOLIO','CLIENTE','RFC','SUBTOTAL','IVA','RET.ISR','RET.IVA','TOTAL','PUE / PPD']
     for _ci_id, _h_id in enumerate(_hdrs_id, 1):
         _c = ws_id.cell(3, _ci_id, _h_id)
         _c.fill=FILL_ING; _c.font=f(True,'FFFFFF',8); _c.alignment=CC; _c.border=BD
@@ -1424,7 +1446,7 @@ def generar_excel(results, emitidas_log, ded_log, no_ded_log,
         _lm3 = MESES_C[mes_num]
         _c = ws.cell(row_n, 1, f'Subtotal {_lm3} ({len(buf)} facturas)')
         _c.fill=FILL_ING; _c.font=f(True,'FFFFFF',8); _c.alignment=LL; _c.border=BD
-        for _ci in [2,3,4,5,6]:
+        for _ci in [2,3,4,5,6,12]:
             ws.cell(row_n,_ci).fill=FILL_ING; ws.cell(row_n,_ci).border=BD
         for _ci, _fml in [(7, f'=SUMIF($A:$A,"{_lm3}",$G:$G)'),
                           (8, f'=SUMIF($A:$A,"{_lm3}",$H:$H)'),
@@ -1456,6 +1478,7 @@ def generar_excel(results, emitidas_log, ded_log, no_ded_log,
                (_ei['total'],          MXN)]
         for _ci, (_v, _fmt) in enumerate(_rv, 1):
             put(ws_id, _row_id, _ci, _v, fill=_bg, align=LL if _ci<=6 else RR, fmt=_fmt)
+        _pp_celda(ws_id, _row_id, 12, _ei, BD)
         ws_id.row_dimensions[_row_id].height = 13
         _mes_b_id.append(_ei); _row_id += 1
 
@@ -1465,7 +1488,7 @@ def generar_excel(results, emitidas_log, ded_log, no_ded_log,
     if _rows_id:
         _tr_id = _row_id
         put(ws_id, _tr_id, 1, 'TOTAL GENERAL', True, 'FFFFFF', Blk, LL)
-        for _ci in [2,3,4,5,6]:
+        for _ci in [2,3,4,5,6,12]:
             ws_id.cell(_tr_id,_ci).fill=Blk; ws_id.cell(_tr_id,_ci).border=BD
         for _ci, _fml in [
             (7,  f'=SUMPRODUCT(--(LEN($A$4:$A{_tr_id-1})=3),($G$4:$G{_tr_id-1}))'),
@@ -1478,7 +1501,7 @@ def generar_excel(results, emitidas_log, ded_log, no_ded_log,
             _c2.number_format=MXN; _c2.alignment=RR; _c2.border=BD
         ws_id.row_dimensions[_tr_id].height = 18
 
-    for _ci_w, _w in enumerate([9,11,8,12,35,16,14,13,12,12,14], 1):
+    for _ci_w, _w in enumerate([9,11,8,12,35,16,14,13,12,12,14,9], 1):
         ws_id.column_dimensions[get_column_letter(_ci_w)].width = _w
     ws_id.freeze_panes = 'B4'
 
@@ -1488,7 +1511,7 @@ def generar_excel(results, emitidas_log, ded_log, no_ded_log,
     for mes in range(1,13):
         r_res = results[mes-1]
         ws_m = wb.create_sheet(MESES_C[mes])
-        ws_m.merge_cells('A1:J1')
+        ws_m.merge_cells('A1:K1')
         c = ws_m['A1']
         c.value = f'{MESES[mes]} {year} — {rfc} — {nombre}'
         c.font=f(True,'FFFFFF',11); c.fill=FILL_ING; c.alignment=CC; c.border=BD
@@ -1503,11 +1526,11 @@ def generar_excel(results, emitidas_log, ded_log, no_ded_log,
         mes_ing = [e for e in emitidas_log if e['mes']==mes and e['tipo'] in ('I','E')]
         mes_ded = [g for g in ded_log if g['mes']==mes]
         row_s = 9
-        ws_m.merge_cells(f'A{row_s}:J{row_s}')
+        ws_m.merge_cells(f'A{row_s}:K{row_s}')
         c = ws_m.cell(row_s,1,f'INGRESOS ({len(mes_ing)} facturas)')
         c.font=f(True,'FFFFFF',9); c.fill=FILL_ING; c.alignment=CC; c.border=BD
         ws_m.row_dimensions[row_s].height = 16; row_s += 1
-        for ci, h in enumerate(['FECHA','SERIE','FOLIO','CLIENTE','RFC','SUBTOTAL','IVA','RET.ISR','RET.IVA','TOTAL'], 1):
+        for ci, h in enumerate(['FECHA','SERIE','FOLIO','CLIENTE','RFC','SUBTOTAL','IVA','RET.ISR','RET.IVA','TOTAL','PUE / PPD'], 1):
             c=ws_m.cell(row_s,ci,h); c.fill=FILL_ING; c.font=f(True,'FFFFFF',8); c.alignment=CC; c.border=BD
         ws_m.row_dimensions[row_s].height = 18; row_s += 1
         for ri_i, e in enumerate(mes_ing):
@@ -1516,13 +1539,14 @@ def generar_excel(results, emitidas_log, ded_log, no_ded_log,
                   (e['sub'],MXN),(e['iva'],MXN),(e['ret_isr'],MXN),(e['ret_iva'],MXN),(e['total'],MXN)]
             for ci, (v, fmt) in enumerate(rv, 1):
                 put(ws_m, row_s, ci, v, fill=bg, align=LL if ci<=5 else RR, fmt=fmt)
+            _pp_celda(ws_m, row_s, 11, e, BD)
             ws_m.row_dimensions[row_s].height = 13; row_s += 1
         row_s += 1
-        ws_m.merge_cells(f'A{row_s}:J{row_s}')
+        ws_m.merge_cells(f'A{row_s}:K{row_s}')
         c = ws_m.cell(row_s,1,f'GASTOS DEDUCIBLES ({len(mes_ded)} facturas)')
         c.font=f(True,'FFFFFF',9); c.fill=FILL_GAS; c.alignment=CC; c.border=BD
         ws_m.row_dimensions[row_s].height = 16; row_s += 1
-        for ci, h in enumerate(['FECHA','FOLIO','PROVEEDOR','CONCEPTO','','','SUBTOTAL','IVA ACRED.','',''], 1):
+        for ci, h in enumerate(['FECHA','FOLIO','PROVEEDOR','CONCEPTO','','','SUBTOTAL','IVA ACRED.','','','PUE / PPD'], 1):
             c=ws_m.cell(row_s,ci,h); c.fill=FILL_GAS; c.font=f(True,'FFFFFF',8); c.alignment=CC; c.border=BD
         ws_m.row_dimensions[row_s].height = 18; row_s += 1
         for ri_d, g in enumerate(mes_ded):
@@ -1537,24 +1561,25 @@ def generar_excel(results, emitidas_log, ded_log, no_ded_log,
                     put(ws_m, row_s, ci, v, fill=bg, align=LL if ci<=4 else RR, fmt=fmt)
                 else:
                     ws_m.cell(row_s,ci).fill=bg; ws_m.cell(row_s,ci).border=BD
+            _pp_celda(ws_m, row_s, 11, g, BD)
             ws_m.row_dimensions[row_s].height = 13; row_s += 1
         # Totals row for gastos
         if mes_ded:
             put(ws_m, row_s, 6, 'TOTAL DED.', True, 'FFFFFF', Vd, LL)
             put(ws_m, row_s, 7, sum(g.get('sub_ded',g['sub']) for g in mes_ded), True, 'FFFFFF', Vd, RR, MXN)
             put(ws_m, row_s, 8, sum(g['iva_acred'] for g in mes_ded), True, 'FFFFFF', Vd, RR, MXN)
-            for ci in [1,2,3,4,5,9,10]:
+            for ci in [1,2,3,4,5,9,10,11]:
                 ws_m.cell(row_s,ci).fill=Vd; ws_m.cell(row_s,ci).border=BD
             ws_m.row_dimensions[row_s].height = 15; row_s += 1
-        for ci, w in enumerate([11,8,10,32,12,12,14,14,8,8], 1):
+        for ci, w in enumerate([11,8,10,32,12,12,14,14,8,8,9], 1):
             ws_m.column_dimensions[get_column_letter(ci)].width = w
 
     # ══ GASTOS EXCLUIDOS ══════════════════════════════════════════════════════
     ws_ex = wb.create_sheet('GASTOS EXCLUIDOS')
-    title(ws_ex, 8, 1, f'GASTOS NO DEDUCIBLES {year} — {len(no_ded_log)} facturas', Gs)
-    title(ws_ex, 8, 2, 'Art. 28 LISR — no reducen base ISR ni generan IVA acreditable', Gs, 8)
+    title(ws_ex, 9, 1, f'GASTOS NO DEDUCIBLES {year} — {len(no_ded_log)} facturas', Gs)
+    title(ws_ex, 9, 2, 'Art. 28 LISR — no reducen base ISR ni generan IVA acreditable', Gs, 8)
     ws_ex.row_dimensions[2].height = 14
-    hdrs_ex = ['MES','FECHA','FOLIO','PROVEEDOR','SUBTOTAL','IVA','CONCEPTO','MOTIVO']
+    hdrs_ex = ['MES','FECHA','FOLIO','PROVEEDOR','SUBTOTAL','IVA','CONCEPTO','MOTIVO','PUE / PPD']
     for ci, h in enumerate(hdrs_ex, 1):
         c=ws_ex.cell(3,ci,h); c.fill=Gs; c.font=f(True,'FFFFFF',8); c.alignment=CC; c.border=BD
     ws_ex.row_dimensions[3].height = 20
@@ -1564,17 +1589,18 @@ def generar_excel(results, emitidas_log, ded_log, no_ded_log,
               (g['sub'],MXN),(g['iva'],MXN),(g['conc'],None),(g['motivo'],None)]
         for ci, (v, fmt) in enumerate(rv, 1):
             put(ws_ex, ri, ci, v, fill=bg, align=LL if ci in(1,2,3,4,7,8) else RR, fmt=fmt)
+        _pp_celda(ws_ex, ri, 9, g, BD)
         ws_ex.row_dimensions[ri].height = 13
-    for ci, w in enumerate([9,11,12,38,13,12,50,20], 1):
+    for ci, w in enumerate([9,11,12,38,13,12,50,20,9], 1):
         ws_ex.column_dimensions[get_column_letter(ci)].width = w
 
     # ══ AMARRE FACTURAS ═══════════════════════════════════════════════════════
     ws_am = wb.create_sheet('AMARRE FACTURAS')
-    title(ws_am, 15, 1, f'AMARRE FACTURAS vs ESTADOS DE CUENTA {year} — {rfc}', Az)
+    title(ws_am, 16, 1, f'AMARRE FACTURAS vs ESTADOS DE CUENTA {year} — {rfc}', Az)
     ws_am.row_dimensions[1].height = 20
     hdrs_am = ['MES','FECHA','SERIE','FOLIO','CLIENTE','SUBTOTAL','IVA TRASL.',
                'ISR RET.','IVA RET.','TOTAL CFDI','NETO COBRADO',
-               'ESTADO','FECHA BANCO','MONTO BANCO','DESC BANCO']
+               'ESTADO','FECHA BANCO','MONTO BANCO','DESC BANCO','PUE / PPD']
     FILL_LOC = PatternFill('solid',fgColor='D1FAE5')
     FILL_PEN = PatternFill('solid',fgColor='FEF2F2')
     FILL_CAN = PatternFill('solid',fgColor='FEE2E2')
@@ -1586,7 +1612,7 @@ def generar_excel(results, emitidas_log, ded_log, no_ded_log,
         ws.row_dimensions[row].height = 24
 
     def _am_sec(ws, row, label, n):
-        ws.merge_cells(start_row=row,start_column=1,end_row=row,end_column=15)
+        ws.merge_cells(start_row=row,start_column=1,end_row=row,end_column=16)
         c=ws.cell(row,1,label); c.fill=FILL_SEC; c.font=f(True,'FFFFFF',9)
         c.alignment=CC; c.border=BD; ws.row_dimensions[row].height = 18
 
@@ -1607,6 +1633,7 @@ def generar_excel(results, emitidas_log, ded_log, no_ded_log,
                        '14532D' if estado_txt=='LOCALIZADA' and ci==12 else \
                        '6B7280' if estado_txt=='PENDIENTE'  and ci==12 else '000000'
                 put(ws_am, ri, ci, v or '', bold, col, bg, LL if ci in(1,2,3,4,5,12,13,15) else RR, fmt)
+            _pp_celda(ws_am, ri, 16, e, BD)
             ws_am.row_dimensions[ri].height = 13; ri += 1
         return ri
 
@@ -1628,7 +1655,7 @@ def generar_excel(results, emitidas_log, ded_log, no_ded_log,
         _am_sec(ws_am, cur_row, f'❌ CANCELADAS — {len(canceladas)} CFDI(s) cancelado(s) ante el SAT', len(canceladas)); cur_row += 1
         _am_hdr_row(ws_am, cur_row); cur_row += 1
         _am_write_rows(ws_am, canceladas, cur_row)
-    for ci, w in enumerate([8,11,7,10,32,13,12,11,11,13,13,11,11,14,40], 1):
+    for ci, w in enumerate([8,11,7,10,32,13,12,11,11,13,13,11,11,14,40,9], 1):
         ws_am.column_dimensions[get_column_letter(ci)].width = w
     ws_am.freeze_panes = 'A2'
 

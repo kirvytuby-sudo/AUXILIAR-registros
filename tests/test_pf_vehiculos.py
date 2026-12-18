@@ -60,3 +60,23 @@ def test_vehiculo_con_anticipo_y_egreso():
         nov, dic = res[10], res[11]
         assert nov["ded_m"] == 3645.83 and dic["ded_m"] == 3645.83          # solo depreciación sobre $175,000
         assert nov["iva_acred"] == round(42068.97 * 175000 / 1282931.03, 2)  # IVA proporcional; anticipo y egreso se anulan
+
+
+def test_excel_muestra_pue_ppd():
+    import openpyxl
+    with tempfile.TemporaryDirectory() as d:
+        rec, emi = os.path.join(d, "rec"), os.path.join(d, "emi")
+        os.makedirs(rec); os.makedirs(emi)
+        open(os.path.join(rec, "1.xml"), "w").write(_xml_g(1, 11, "I", 1000.0, 160.0, "Servicio de internet", "81161700", "99", "PPD"))
+        open(os.path.join(rec, "2.xml"), "w").write(_xml_g(2, 11, "I", 2000.0, 320.0, "Material de oficina", "44121600", "03", "PUE"))
+        res, em, ded, noded = c.calcular_impuestos("GOFC7909293X6", 2026, carpetas_xml_emit=[emi],
+                                                   carpetas_xml_rec=[rec], verificar_vigencia=False, log=lambda *a: None)
+        out = os.path.join(d, "x.xlsx")
+        c.generar_excel(res, em, ded, noded, "GOFC7909293X6", "Prueba", 2026, out, log=lambda *a: None)
+        wb = openpyxl.load_workbook(out)
+        ws = wb["GASTOS DEDUCIBLES"]
+        assert ws.cell(3, 9).value == "PUE / PPD"
+        vals = sorted(ws.cell(r, 9).value for r in range(4, 6))
+        assert vals == ["PPD", "PUE"]
+        ws = wb["NOV"]
+        assert any(ws.cell(r, 11).value == "PPD" for r in range(1, ws.max_row + 1))

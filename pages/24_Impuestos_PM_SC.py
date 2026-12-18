@@ -46,9 +46,9 @@ def _tabla(filas, col_valor="Importe"):
 st.markdown("##### 1️⃣ Archivos")
 a1, a2, a3 = st.columns(3)
 with a1:
-    f_prev = st.file_uploader("📒 Papel de trabajo del mes anterior (Excel de este módulo)",
+    f_prev = st.file_uploader("📒 Papel de trabajo del mes anterior (Excel de este módulo o tu hoja de impuestos)",
                               type=["xlsx"], key="pm2_prev",
-                              help="Déjalo vacío si es el primer mes que calculas (enero) o si empiezas a usar el módulo.")
+                              help="Acepta el Excel que descargaste de este módulo o tu hoja de impuestos (hojas ISR PM, IVA, Retenciones, Sueldos y Asimilados). Déjalo vacío si es el primer mes que calculas (enero) o si empiezas a usar el módulo.")
 with a2:
     f_bal = st.file_uploader("📗 Balanza de comprobación del mes", type=["xlsx", "xlsm"], key="pm2_bal")
 with a3:
@@ -68,12 +68,18 @@ if st.button("📖 Leer archivos", type="primary", disabled=not f_bal):
                 raise ValueError(f"El papel de trabajo es del ejercicio {doc['config']['ejercicio']} y la balanza de {ejercicio}.")
             if bal.get("rfc") and doc.get("rfc") and bal["rfc"].upper() != doc["rfc"].upper():
                 raise ValueError(f"El papel de trabajo es de {doc['rfc']} y la balanza de {bal['rfc']}.")
+            if not doc.get("rfc"):
+                doc["rfc"] = (bal.get("rfc") or "").upper()
+                doc["razon_social"] = doc.get("razon_social") or bal.get("empresa", "")
         else:
             doc = {"rfc": (bal.get("rfc") or "").upper(), "razon_social": bal.get("empresa", ""),
                    "config": calc.config_default(ejercicio), "meses": {}}
         datos, avisos = calc.extraer_mes(bal, diot)
         if diot and diot["periodos"] and int(diot["periodos"][0]) != int(per):
             avisos.insert(0, f"La DIOT trae el periodo {diot['periodos']} y la balanza {per}.")
+        if doc.get("origen") == "hoja_excel":
+            avisos.insert(0, f"Leí tu hoja de impuestos: {len(doc['meses'])} mes(es) importados.")
+            avisos.extend(f"Importación — {a}" for a in doc.get("avisos_importacion", []))
         if str(mes) in doc["meses"]:
             avisos.insert(0, f"El papel de trabajo ya traía {MESES[mes - 1]}: se reemplaza con esta balanza.")
         datos["recargos"] = {"aplica": False, "fecha_pago": None,

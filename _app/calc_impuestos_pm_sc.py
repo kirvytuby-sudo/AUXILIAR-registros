@@ -581,7 +581,11 @@ def leer_papel(data: bytes) -> dict:
     """Lee un papel de trabajo generado por este módulo y devuelve el documento con todos los meses."""
     wb = load_workbook(io.BytesIO(data), read_only=True, data_only=True)
     if HOJA_DATOS not in wb.sheetnames:
-        raise ValueError("Este Excel no es un papel de trabajo del módulo (no trae la hoja de datos). "
+        # Hoja de impuestos hecha a mano (mismas hojas: ISR PM, IVA, Retenciones, Sueldos, Asimilados)
+        if all(n in wb.sheetnames for n in ("ISR PM", "IVA", "Retenciones", "Sueldos", "Asimilados")):
+            return importar_hoja_excel(data)
+        raise ValueError("Este Excel no es un papel de trabajo del módulo (no trae la hoja de datos) "
+                         "ni una hoja de impuestos con las hojas ISR PM, IVA, Retenciones, Sueldos y Asimilados. "
                          "Sube el archivo que descargaste del mes anterior.")
     partes = [r[0] for r in wb[HOJA_DATOS].iter_rows(min_row=2, max_col=1, values_only=True) if r and r[0]]
     doc = json.loads("".join(partes))
@@ -601,3 +605,110 @@ def recalcular(doc: dict, desde: int = 1) -> list[int]:
             g["isr_pagado"] = g["resultado"]["isr"]["a_pagar"]
         hechos.append(m)
     return hechos
+
+
+def importar_hoja_excel(data: bytes) -> dict:
+    """
+    Reconstruye el documento del módulo a partir de una hoja de impuestos de Excel (hojas ISR PM, IVA,
+    Retenciones, Sueldos, Asimilados y Parametros; un mes por columna B..M), aunque no la haya generado el módulo.
+    Toma los valores capturados (no las fórmulas), recalcula con el motor y avisa si algún mes no coincide.
+    """
+    wb = load_workbook(io.BytesIO(data), data_only=True)
+    isr, iva, ret, sue, asi = (wb[n] for n in ("ISR PM", "IVA", "Retenciones", "Sueldos", "Asimilados"))
+    par = wb["Parametros"] if "Parametros" in wb.sheetnames else None
+
+    def num(ws, c, r):
+        v = ws[f"{c}{r}"].value
+        return float(v) if isinstance(v, (int, float)) and not isinstance(v, bool) else 0.0
+
+    def hay(ws, c, r):
+        v = ws[f"{c}{r}"].value
+        return isinstance(v, (int, float)) and not isinstance(v, bool)
+
+    # Parámetros del ejercicio
+    ejercicio = None
+    if par is not None:
+        m = re.search(r"(20\d\d)", str(par["A1"].value or ""))
+        ejercicio = int(m.group(1)) if m else None
+    if ejercicio is None:
+        for ws in (isr, wb["Resumen"] if "Resumen" in wb.sheetnames else isr):
+            for row in ws.iter_rows(min_row=1, max_row=3, values_only=True):
+                for v in row:
+                    m = re.search(r"(20\d\d)", str(v or ""))
+                    if m:
+                        ejercicio = int(m.group(1))
+                        break
+                if ejercicio:
+                    break
+            if ejercicio:
+                break
+    if ejercicio is None:
+        raise ValueError("No pude saber el ejercicio de la hoja de impuestos (título de Parametros / Resumen).")
+    cfg = config_default(ejercicio)
+    cfg["coef_1"] = num(isr, "B", 3)
+    cfg["coef_2"] = num(isr, "D", 3) or cfg["coef_1"]
+    t = _norm(isr["C3"].value)
+    cfg["mes_cambio_coef"] = 1
+    for i, nom in enumerate(MESES, start=1):
+        if nom.lower() in t:
+            cfg["mes_cambio_coef"] = i
+            break
+    if par is not None:
+        inpc = {}
+        for r in par.iter_rows(min_row=1, values_only=True):
+            a, b = (r[0], r[1]) if len(r) > 1 else (None, None)
+            if isinstance(a, (_dt.datetime, _dt.date)) and isinstance(b, (int, float)):
+                inpc[f"{a.year:04d}-{a.month:02d}"] = float(b)
+            elif "recargos por mora" in _norm(a) and isinstance(b, (int, float)):
+                cfg["tasa_recargos"] = float(b)
+        if inpc:
+            cfg["inpc"] = {**cfg["inpc"], **inpc}
+
+    doc = {"rfc": "", "razon_social": "", "config": cfg, "meses": {}, "origen": "hoja_excel"}
+    cols = "BCDEFGHIJKL" + "M"
+    prev_ptu = prev_bancos = 0.0
+    for m, c in enumerate(cols, start=1):
+        if not (hay(isr, c, 10) or hay(isr, c, 7)):
+            continue
+        ptu_ac, ban_ac = num(isr, c, 16), num(isr, c, 24)
+        prop = num(iva, c, 10) or 1.0
+        fp = isr[f"{c}28"].value
+        aplica = str(isr[f"{c}27"].value or "").strip().lower().startswith("s")
+        venc = isr[f"{c}29"].value
+        entrada = {
+            "facturado": r2(num(isr, c, 7)), "devoluciones": r2(num(isr, c, 11)), "cobrado": r2(num(isr, c, 10)),
+            "iva_trasladado": r2(num(iva, c, 8)),
+            "actos_0": r2(num(iva, c, 6)), "actos_exentos": r2(num(iva, c, 7)),
+            "gastos_16": r2(num(iva, c, 9)), "iva_acreditable": r2(num(iva, c, 11) / prop),
+            "saldo_favor_aplicado": r2(num(iva, c, 12)),
+            "iva_ret_mes_anterior": r2(num(iva, c, 13)), "iva_ret_ant_auto": False,
+            "iva_ret_216_10": r2(num(iva, c, 15)), "iva_ret_enterado_216_10": 0.0,
+            "retenciones": {k["clave"]: 0.0 for k in CONCEPTOS_RET_IVA}, "iva_retenido_diot": 0.0,
+            "sueldos": r2(num(sue, c, 5)), "isr_sueldos": r2(num(sue, c, 6)),
+            "remanente": r2(num(asi, c, 5)), "isr_remanente": r2(num(asi, c, 6)),
+            "ptu_pagada": r2(max(ptu_ac - prev_ptu, 0)), "isr_ret_bancos": r2(max(ban_ac - prev_bancos, 0)),
+            "saldo_favor_iva_disponible": 0.0,
+            "isr_ret_honorarios": r2(num(ret, c, 5)),
+            "perdidas": r2(num(isr, c, 20)), "otros_disminuyen": r2(num(isr, c, 19)),
+            "recargos": {
+                "aplica": bool(aplica and isinstance(fp, (_dt.datetime, _dt.date))),
+                "fecha_pago": fp.date().isoformat() if isinstance(fp, _dt.datetime) else (fp.isoformat() if isinstance(fp, _dt.date) else None),
+                "vencimiento": (venc.date().isoformat() if isinstance(venc, _dt.datetime) else vencimiento(ejercicio, m).isoformat()),
+            },
+        }
+        prev_ptu, prev_bancos = max(ptu_ac, prev_ptu), max(ban_ac, prev_bancos)
+        doc["meses"][str(m)] = {"entrada": entrada, "resultado": None, "isr_pagado": r2(num(isr, c, 25)),
+                                "isr_pagado_auto": False}
+    if not doc["meses"]:
+        raise ValueError("La hoja 'ISR PM' no trae ningún mes capturado (renglones de ingresos facturados / cobrados).")
+    recalcular(doc)
+    # Contraste contra lo que dice la hoja
+    avisos = []
+    for m, g in doc["meses"].items():
+        c = cols[int(m) - 1]
+        for nombre, mio, suyo in (("ISR a pagar", g["resultado"]["isr"]["a_pagar"], num(isr, c, 25)),
+                                  ("Total IVA a enterar", g["resultado"]["iva"]["total"], num(iva, c, 16))):
+            if abs(mio - suyo) > 1:
+                avisos.append(f"{MESES[int(m) - 1]}: {nombre} del módulo ${mio:,.2f} vs hoja ${suyo:,.2f}.")
+    doc["avisos_importacion"] = avisos
+    return doc

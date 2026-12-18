@@ -63,6 +63,10 @@ if not nombre:
 
 # ── Sección 2: XMLs ───────────────────────────────────────────────────────────
 st.subheader("2️⃣  Archivos XML (CFDI)")
+st.caption("🚗 Compra de vehículos: el módulo la detecta en los XML recibidos (≥ $50,000). No se deduce de golpe: "
+           "depreciación 25% anual desde el mes de la factura sobre el monto deducible (Art. 34 fr. VI y 36 LISR: tope $175,000 "
+           "en automóviles, $250,000 eléctricos/híbridos; camiones de carga, tractocamiones y remolques sin tope). "
+           "El IVA solo se acredita en la proporción del monto deducible (Art. 5 fr. I LIVA).")
 col_e, col_r = st.columns(2)
 with col_e:
     st.caption("**Emitidos** — facturas propias (ingresos)")

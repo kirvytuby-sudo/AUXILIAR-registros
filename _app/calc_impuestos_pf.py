@@ -213,6 +213,44 @@ def clasificar_gasto(conc: str, nom_e: str = '') -> tuple:
         if kw in c: return 'NO_DED', f'Gastos médicos personales: {kw}', 0.0
     return 'DEDUCIBLE', '', 1.0
 
+
+# ─── Compra de vehículos (inversión) ──────────────────────────────────────────
+# LISR art. 34 fr. VI: depreciación anual máxima 25% (automóviles, autobuses, camiones de carga, tractocamiones, remolques).
+# LISR art. 36 fr. II: automóviles → MOI deducible hasta $175,000 ($250,000 si son eléctricos o híbridos enchufables).
+#   Camiones de carga, tractocamiones, autobuses y remolques no son "automóviles": sin tope.
+# LIVA art. 5 fr. I: solo es acreditable el IVA de lo estrictamente deducible → IVA × (MOI deducible ÷ MOI).
+# La compra NO se deduce de golpe: se deduce con depreciación 25% anual (mensual = MOI deducible × 25% ÷ 12,
+# desde el mes de la factura). Pago en efectivo > $2,000 sigue siendo no deducible (art. 27 fr. III).
+TOPE_AUTO       = 175_000.0
+TOPE_AUTO_ELEC  = 250_000.0
+TASA_DEP_AUTO   = 0.25
+_KW_CARGA = ('TRACTOCAMION','TRACTOCAMIÓN','TRACTO CAMION','CAMION DE CARGA','CAMIÓN DE CARGA','CAMION ','CAMIÓN ',
+             'REMOLQUE','SEMIRREMOLQUE','AUTOBUS','AUTOBÚS','MONTACARGAS')
+_KW_ELEC  = ('ELECTRIC','ELÉCTRIC','HIBRID','HÍBRID','HYBRID','TESLA','BYD ','PLUG-IN','PLUG IN',' EV ')
+_KW_VEH   = ('AUTOMOVIL','AUTOMÓVIL','VEHICULO','VEHÍCULO','CAMIONETA','SEDAN','SEDÁN','SUV','PICK UP','PICK-UP','PICKUP','HATCHBACK')
+_KW_NO_VEH = ('REFACCION','REFACCIÓN','ACCESORIO','LLANTA','MANTENIMIENTO','REPARACION','REPARACIÓN','SERVICIO','SEGURO',
+              'RENTA','ARRENDAMIENTO','GASOLINA','DIESEL','LUBRICANTE','ACEITE','BATERIA','BATERÍA','PLACAS','TENENCIA')
+MIN_VEHICULO = 50_000.0
+
+
+def clasificar_vehiculo(g: dict):
+    """Detecta la compra de un vehículo en un CFDI recibido. Devuelve None o dict(tipo, tope)."""
+    sub = float(g.get('sub') or 0)
+    if g.get('tipo') != 'I' or sub < MIN_VEHICULO:
+        return None
+    txt = ((g.get('conc_todos') or g.get('conc') or '') + ' ' + (g.get('nom_e') or '')).upper()
+    if any(k in txt for k in _KW_NO_VEH):
+        return None
+    por_clave = any(str(c).startswith('2510') for c in (g.get('claves') or []))
+    por_texto = any(k in txt for k in _KW_VEH) or any(k in txt for k in _KW_CARGA)
+    if not (por_clave or por_texto):
+        return None
+    if any(k in txt for k in _KW_CARGA):
+        return dict(tipo='CARGA', tope=None)
+    if any(k in txt for k in _KW_ELEC):
+        return dict(tipo='AUTO_ELEC', tope=TOPE_AUTO_ELEC)
+    return dict(tipo='AUTO', tope=TOPE_AUTO)
+
 # ─── Cálculo ISR ─────────────────────────────────────────────────────────────
 def calc_isr(base: float) -> float:
     """Aplica tarifa Art.96 LISR sobre base acumulada anual."""
@@ -456,6 +494,8 @@ def _parse_xml(path: str, rfc_contribuyente: str, year: int):
         # Concepto principal
         conc_node = root.find(f'.//{tag("Concepto")}')
         conc = conc_node.get('Descripcion','') if conc_node is not None else ''
+        claves = [c.get('ClaveProdServ','') for c in root.findall(f'.//{tag("Concepto")}')]
+        conc_todos = ' | '.join(c.get('Descripcion','') for c in root.findall(f'.//{tag("Concepto")}'))
 
         return dict(tipo=tipo, fecha=fecha_s, mes=mes,
                     serie=serie, folio=folio, folio_full=f'{serie}{folio}',
@@ -463,7 +503,7 @@ def _parse_xml(path: str, rfc_contribuyente: str, year: int):
                     sub=round(subtotal,2), iva=round(iva,2),
                     ret_isr=round(ret_isr,2), ret_iva=round(ret_iva,2),
                     total=round(total,2), neto=round(neto,2),
-                    uuid=uuid, conc=conc,
+                    uuid=uuid, conc=conc, claves=claves, conc_todos=conc_todos,
                     metodo_pago=metodo_pago, forma_pago=forma_pago,
                     estado='PENDIENTE',
                     banco_fecha='', banco_desc='', banco_monto=0.0, banco_nombre='')
@@ -615,6 +655,30 @@ def calcular_impuestos(rfc: str, year: int,
                     cls    = 'NO_DED'
                     motivo = f'Efectivo >${g["sub"]:,.2f} excede $2,000 (Art.27 fr.III LISR — no deducible)'
         # ───────────────────────────────────────────────────────────────────────
+
+        veh = clasificar_vehiculo(g) if cls == 'DEDUCIBLE' else None
+        if veh:
+            moi = g['sub']
+            moi_ded = moi if veh['tope'] is None else min(moi, veh['tope'])
+            f_iva = round(moi_ded / moi, 6) if moi else 1.0
+            iva_ac = round(g['iva'] * f_iva, 2)
+            dep_m = round(moi_ded * TASA_DEP_AUTO / 12, 2)
+            tope_txt = 'sin tope (no es automóvil)' if veh['tope'] is None else f"tope ${veh['tope']:,.0f}"
+            nota = (f"Compra de vehículo (inversión): no se deduce de golpe. MOI ${moi:,.2f}, deducible ${moi_ded:,.2f} "
+                    f"({tope_txt}, Art.36 LISR); depreciación 25% anual = ${dep_m:,.2f}/mes desde el mes de la factura. "
+                    f"IVA acreditable ${iva_ac:,.2f} de ${g['iva']:,.2f} (proporción {f_iva:.2%}, Art.5 fr.I LIVA).")
+            row.update(iva_acred=iva_ac, sub_original=moi, factor=0.0, sub_ded=0.0, nota=nota,
+                       vehiculo=veh['tipo'], moi_ded=moi_ded)
+            ded_log.append(row)
+            log(f"  🚗 Vehículo {g['folio_full']} {g['nom_e'][:30]}: MOI ${moi:,.2f} → deducible ${moi_ded:,.2f}; "
+                f"IVA acreditable ${iva_ac:,.2f} de ${g['iva']:,.2f}")
+            for mm in range(g['mes'], 13):
+                ded_log.append(dict(mes=mm, fecha=f"{year}-{mm:02d}-01", folio=f"DEP-{g['folio_full']}",
+                                    nom_e=g['nom_e'], sub=dep_m, iva=0.0, total=dep_m,
+                                    conc=f"Depreciación 25% anual vehículo (MOI deducible ${moi_ded:,.2f})",
+                                    metodo_pago='', forma_pago='', iva_acred=0.0, sub_original=dep_m,
+                                    factor=1.0, sub_ded=dep_m, nota='Depreciación mensual Art.34 fr.VI LISR'))
+            continue
 
         if cls in ('DEDUCIBLE', 'PARCIAL_DED'):
             sub_ded = round(g['sub'] * factor, 2)

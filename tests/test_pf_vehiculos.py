@@ -1,0 +1,36 @@
+import sys, pathlib, tempfile, os
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "_app"))
+import calc_impuestos_pf as c
+
+
+def _xml(i, mes, sub, desc, clave, fp="03"):
+    iva = round(sub * .16, 2)
+    return f'''<?xml version="1.0" encoding="UTF-8"?>
+<cfdi:Comprobante xmlns:cfdi="http://www.sat.gob.mx/cfd/4" xmlns:tfd="http://www.sat.gob.mx/TimbreFiscalDigital" Version="4.0" Serie="A" Folio="{i}" Fecha="2026-{mes:02d}-10T10:00:00" SubTotal="{sub}" Total="{sub+iva}" TipoDeComprobante="I" MetodoPago="PUE" FormaPago="{fp}">
+<cfdi:Emisor Rfc="AAA010101AAA" Nombre="AGENCIA SA"/><cfdi:Receptor Rfc="GOFC7909293X6" Nombre="C"/>
+<cfdi:Conceptos><cfdi:Concepto ClaveProdServ="{clave}" Descripcion="{desc}" Importe="{sub}"/></cfdi:Conceptos>
+<cfdi:Impuestos TotalImpuestosTrasladados="{iva}"><cfdi:Traslados><cfdi:Traslado Impuesto="002" Importe="{iva}"/></cfdi:Traslados></cfdi:Impuestos>
+<cfdi:Complemento><tfd:TimbreFiscalDigital UUID="00000000-0000-0000-0000-00000000000{i}"/></cfdi:Complemento></cfdi:Comprobante>'''
+
+
+def test_compra_vehiculos():
+    with tempfile.TemporaryDirectory() as d:
+        rec, emi = os.path.join(d, "rec"), os.path.join(d, "emi")
+        os.makedirs(rec); os.makedirs(emi)
+        datos = [(3, 400000, "AUTOMOVIL SEDAN NUEVO", "25101503"), (4, 500000, "AUTOMOVIL ELECTRICO", "25101503"),
+                 (5, 600000, "TRACTOCAMION KENWORTH", "25101700")]
+        for i, (m, s, t, k) in enumerate(datos, 1):
+            open(os.path.join(rec, f"{i}.xml"), "w").write(_xml(i, m, s, t, k))
+        res, em, ded, noded = c.calcular_impuestos("GOFC7909293X6", 2026, carpetas_xml_emit=[emi],
+                                                   carpetas_xml_rec=[rec], verificar_vigencia=False, log=lambda *a: None)
+        # IVA acreditable proporcional al MOI deducible (175,000 / 250,000 / sin tope)
+        assert res[2]["iva_acred"] == 28000.0
+        assert res[3]["iva_acred"] == 40000.0
+        assert res[4]["iva_acred"] == 96000.0
+        # no se deduce de golpe: marzo = 175,000 × 25% ÷ 12
+        assert res[2]["ded_m"] == 3645.83
+        assert res[3]["ded_m"] == round(3645.83 + 250000 * .25 / 12, 2)
+        # el Excel se genera
+        out = os.path.join(d, "x.xlsx")
+        c.generar_excel(res, em, ded, noded, "GOFC7909293X6", "Prueba", 2026, out, log=lambda *a: None)
+        assert os.path.getsize(out) > 1000

@@ -665,7 +665,7 @@ def calcular_impuestos(rfc: str, year: int,
         if veh:
             moi = g['sub']
             moi_ded = moi if veh['tope'] is None else min(moi, veh['tope'])
-            f_iva = round(moi_ded / moi, 6) if moi else 1.0
+            f_iva = (moi_ded / moi) if moi else 1.0
             iva_ac = round(g['iva'] * f_iva, 2)
             dep_m = round(moi_ded * TASA_DEP_AUTO / 12, 2)
             tope_txt = 'sin tope (no es automóvil)' if veh['tope'] is None else f"tope ${veh['tope']:,.0f}"

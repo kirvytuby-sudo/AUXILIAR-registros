@@ -251,6 +251,102 @@ def clasificar_vehiculo(g: dict):
         return dict(tipo='AUTO_ELEC', tope=TOPE_AUTO_ELEC)
     return dict(tipo='AUTO', tope=TOPE_AUTO)
 
+
+# ─── Hoja de trabajo del mes anterior ─────────────────────────────────────────
+_MES_NUM = {v: k for k, v in MESES_C.items()}
+
+
+def _num(v) -> float:
+    try:
+        return float(v or 0)
+    except (TypeError, ValueError):
+        return 0.0
+
+
+def leer_hoja_anterior(origen, year: int) -> dict:
+    """
+    Lee el Excel que generó este módulo (mes anterior) y devuelve los renglones ya calculados:
+    {'emitidas': [...], 'ded': [...], 'no_ded': [...], 'meses': [meses con datos]}.
+    `origen`: ruta o bytes. Respeta lo que el usuario haya editado en INGRESOS DETALLE y GASTOS DEDUCIBLES.
+    """
+    import io as _io
+    from openpyxl import load_workbook as _lw
+    wb = _lw(_io.BytesIO(origen) if isinstance(origen, (bytes, bytearray)) else origen, data_only=True)
+    for n in ('INGRESOS DETALLE', 'GASTOS DEDUCIBLES'):
+        if n not in wb.sheetnames:
+            raise ValueError("Este Excel no es una hoja de trabajo de Impuestos PF "
+                             f"(no trae la hoja '{n}'). Sube el archivo que descargaste del mes anterior.")
+    m = None
+    import re as _re
+    mt = _re.search(r'(20\d\d)', str(wb['INGRESOS DETALLE']['A1'].value or ''))
+    if mt and int(mt.group(1)) != int(year):
+        raise ValueError(f"La hoja de trabajo es del año {mt.group(1)} y el cálculo es de {year}.")
+
+    def mes_de(v):
+        return _MES_NUM.get(str(v or '').strip().upper()[:3])
+
+    def metodo(v):
+        v = str(v or '').strip().upper()
+        return v if v in ('PUE', 'PPD') else ''
+
+    # Estado del amarre bancario (por serie + folio)
+    amarre = {}
+    if 'AMARRE FACTURAS' in wb.sheetnames:
+        for r in wb['AMARRE FACTURAS'].iter_rows(values_only=True):
+            if r and len(r) >= 15 and mes_de(r[0]) and r[11] in ('LOCALIZADA', 'PENDIENTE', 'CANCELADO'):
+                amarre[(str(r[2] or ''), str(r[3] or ''))] = dict(
+                    estado=r[11], banco_fecha=r[12] or '', banco_monto=_num(r[13]), banco_desc=r[14] or '')
+
+    emitidas = []
+    for r in wb['INGRESOS DETALLE'].iter_rows(min_row=4, values_only=True):
+        mes = mes_de(r[0]) if r and len(str(r[0] or '')) == 3 else None
+        if not mes:
+            continue
+        serie, folio = str(r[2] or ''), str(r[3] or '')
+        am = amarre.get((serie, folio), {})
+        e = dict(tipo='I', fecha=str(r[1] or '')[:10], mes=mes, serie=serie, folio=folio, folio_full=f'{serie}{folio}',
+                 rfc_e='', nom_e='', rfc_r=str(r[5] or ''), nom_r=str(r[4] or ''),
+                 sub=round(_num(r[6]), 2), iva=round(_num(r[7]), 2), ret_isr=round(_num(r[8]), 2),
+                 ret_iva=round(_num(r[9]), 2), total=round(_num(r[10]), 2),
+                 neto=round(_num(r[10]), 2), uuid='', conc='',
+                 metodo_pago=metodo(r[11] if len(r) > 11 else ''), forma_pago='',
+                 estado=am.get('estado', 'PENDIENTE'), banco_fecha=am.get('banco_fecha', ''),
+                 banco_monto=am.get('banco_monto', 0.0), banco_desc=am.get('banco_desc', ''), banco_nombre='',
+                 sat_estado='De hoja anterior', cancelado=am.get('estado') == 'CANCELADO', de_hoja_anterior=True)
+        emitidas.append(e)
+
+    ded = []
+    for r in wb['GASTOS DEDUCIBLES'].iter_rows(min_row=4, values_only=True):
+        mes = mes_de(r[0]) if r and len(str(r[0] or '')) == 3 else None
+        if not mes:
+            continue
+        sub_ded, iva_ac = round(_num(r[4]), 2), round(_num(r[5]), 2)
+        conc = str(r[6] or '')
+        if 'Compra de vehículo' in conc:
+            factor = 0.0
+        elif '8.5%' in conc:
+            factor = 0.085
+        else:
+            factor = 1.0
+        ded.append(dict(mes=mes, fecha=str(r[1] or '')[:10], folio=str(r[2] or ''), nom_e=str(r[3] or ''),
+                        sub=sub_ded, iva=iva_ac, total=round(sub_ded + iva_ac, 2), conc=conc,
+                        metodo_pago=metodo(r[8] if len(r) > 8 else '') or metodo(str(r[7] or '')[:3]), forma_pago='',
+                        iva_acred=iva_ac, sub_original=sub_ded, factor=factor, sub_ded=sub_ded, nota='',
+                        de_hoja_anterior=True))
+
+    no_ded = []
+    if 'GASTOS EXCLUIDOS' in wb.sheetnames:
+        for r in wb['GASTOS EXCLUIDOS'].iter_rows(min_row=4, values_only=True):
+            mes = mes_de(r[0]) if r and len(str(r[0] or '')) == 3 else None
+            if not mes:
+                continue
+            no_ded.append(dict(mes=mes, fecha=str(r[1] or '')[:10], folio=str(r[2] or ''), nom_e=str(r[3] or ''),
+                               sub=round(_num(r[4]), 2), iva=round(_num(r[5]), 2),
+                               total=round(_num(r[4]) + _num(r[5]), 2), conc=str(r[6] or ''), motivo=str(r[7] or ''),
+                               metodo_pago=metodo(r[8] if len(r) > 8 else ''), forma_pago='', de_hoja_anterior=True))
+    meses = sorted({x['mes'] for x in emitidas} | {x['mes'] for x in ded} | {x['mes'] for x in no_ded})
+    return dict(emitidas=emitidas, ded=ded, no_ded=no_ded, meses=meses)
+
 # ─── Cálculo ISR ─────────────────────────────────────────────────────────────
 def calc_isr(base: float) -> float:
     """Aplica tarifa Art.96 LISR sobre base acumulada anual."""
@@ -546,7 +642,8 @@ def calcular_impuestos(rfc: str, year: int,
                        excels_inbursa:    list = None,
                        excels_extra:      dict = None,
                        verificar_vigencia: bool = True,
-                       log=print):
+                       log=print,
+                       hoja_anterior=None):
     """
     Calcula ISR/IVA mensuales para persona física régimen 612.
 
@@ -560,6 +657,8 @@ def calcular_impuestos(rfc: str, year: int,
     excels_banorte  : Lista de archivos Excel Banorte
     excels_inbursa  : Lista de archivos Excel Inbursa
     excels_extra    : Dict {nombre_banco: [lista archivos]}
+    hoja_anterior   : Excel (ruta o bytes) que generó este módulo el mes anterior. Sus facturas se conservan y los
+                      meses que traigan los XML nuevos reemplazan a los de la hoja (cálculo consecutivo).
 
     Retorna
     -------
@@ -626,6 +725,20 @@ def calcular_impuestos(rfc: str, year: int,
     for e in emitidas:
         if e.get('cancelado'):
             e['estado'] = 'CANCELADO'
+
+    prev = None
+    if hoja_anterior:
+        prev = leer_hoja_anterior(hoja_anterior, year)
+        cov_e = {e['mes'] for e in emitidas}
+        n_pe = 0
+        for e in prev['emitidas']:
+            if e['mes'] in cov_e:
+                continue
+            emitidas.append(e); n_pe += 1
+            if not e.get('cancelado'):
+                emitidas_vigentes.append(e)
+        log(f"  Hoja anterior: {n_pe} ingresos de meses {sorted(prev['meses'])} conservados "
+            f"(los meses con XML nuevos {sorted(cov_e)} se recalculan)")
 
     # 6. Clasificar gastos recibidos
     ded_log = []; no_ded_log = []
@@ -697,6 +810,22 @@ def calcular_impuestos(rfc: str, year: int,
         else:  # NO_DED
             row['motivo'] = motivo
             no_ded_log.append(row)
+
+    if prev:
+        cov_r = {g['mes'] for g in recibidas if g['tipo'] in ('I', 'E')}
+        folios_dep_nuevos = {g['folio'] for g in ded_log if str(g['folio']).startswith('DEP-')}
+        n_pg = 0
+        for g in prev['ded']:
+            es_dep = str(g['folio']).startswith('DEP-')
+            if es_dep and g['folio'] in folios_dep_nuevos:
+                continue
+            if g['mes'] in cov_r and not es_dep:
+                continue
+            ded_log.append(g); n_pg += 1
+        for g in prev['no_ded']:
+            if g['mes'] not in cov_r:
+                no_ded_log.append(g)
+        log(f"  Hoja anterior: {n_pg} renglones de gastos deducibles conservados")
 
     # 7. Acumular por mes
     ing  = [0.0]*13; ded  = [0.0]*13

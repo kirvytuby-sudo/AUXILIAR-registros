@@ -80,3 +80,46 @@ def test_excel_muestra_pue_ppd():
         assert vals == ["PPD", "PUE"]
         ws = wb["NOV"]
         assert any(ws.cell(r, 11).value == "PPD" for r in range(1, ws.max_row + 1))
+
+
+def _emit_xml(i, mes, sub, cliente="CLIENTE SA"):
+    iva = round(sub * .16, 2)
+    return f'''<?xml version="1.0" encoding="UTF-8"?>
+<cfdi:Comprobante xmlns:cfdi="http://www.sat.gob.mx/cfd/4" xmlns:tfd="http://www.sat.gob.mx/TimbreFiscalDigital" Version="4.0" Serie="F" Folio="{i}" Fecha="2026-{mes:02d}-15T10:00:00" SubTotal="{sub}" Total="{round(sub+iva,2)}" TipoDeComprobante="I" MetodoPago="PUE" FormaPago="03">
+<cfdi:Emisor Rfc="GOFC7909293X6" Nombre="CARLOS"/><cfdi:Receptor Rfc="CLI010101AAA" Nombre="{cliente}"/>
+<cfdi:Conceptos><cfdi:Concepto ClaveProdServ="80101500" Descripcion="Honorarios" Importe="{sub}"/></cfdi:Conceptos>
+<cfdi:Impuestos TotalImpuestosTrasladados="{iva}"><cfdi:Traslados><cfdi:Traslado Impuesto="002" Importe="{iva}"/></cfdi:Traslados></cfdi:Impuestos>
+<cfdi:Complemento><tfd:TimbreFiscalDigital UUID="00000000-0000-0000-0000-00000000020{i}"/></cfdi:Complemento></cfdi:Comprobante>'''
+
+
+def test_hoja_anterior_consecutiva():
+    """Calcular octubre, luego dar esa hoja + XML de noviembre = calcular octubre y noviembre juntos."""
+    with tempfile.TemporaryDirectory() as d:
+        def carpeta(nombre, emit, rec):
+            e, r = os.path.join(d, nombre, "e"), os.path.join(d, nombre, "r")
+            os.makedirs(e); os.makedirs(r)
+            for k, x in enumerate(emit): open(os.path.join(e, f"{k}.xml"), "w").write(x)
+            for k, x in enumerate(rec): open(os.path.join(r, f"{k}.xml"), "w").write(x)
+            return e, r
+        oct_emit = [_emit_xml(1, 10, 100000.0)]
+        oct_rec = [_xml(1, 10, 400000, "AUTOMOVIL SEDAN NUEVO", "25101503"), _xml(2, 10, 5000, "Papeleria", "44121600")]
+        nov_emit = [_emit_xml(2, 11, 80000.0)]
+        nov_rec = [_xml(3, 11, 7000, "Material", "44121600")]
+        calc = lambda e, r, **kw: c.calcular_impuestos("GOFC7909293X6", 2026, carpetas_xml_emit=[e], carpetas_xml_rec=[r],
+                                                       verificar_vigencia=False, log=lambda *a: None, **kw)
+        # 1) octubre solo → hoja
+        e, r = carpeta("oct", oct_emit, oct_rec)
+        res_o, em_o, ded_o, nd_o = calc(e, r)
+        hoja = os.path.join(d, "oct.xlsx")
+        c.generar_excel(res_o, em_o, ded_o, nd_o, "GOFC7909293X6", "C", 2026, hoja, log=lambda *a: None)
+        # 2) noviembre con la hoja anterior
+        e, r = carpeta("nov", nov_emit, nov_rec)
+        res_n, *_ = calc(e, r, hoja_anterior=open(hoja, "rb").read())
+        # 3) referencia: todo junto
+        e, r = carpeta("todo", oct_emit + nov_emit, oct_rec + nov_rec)
+        res_t, *_ = calc(e, r)
+        for m in (9, 10):   # octubre y noviembre (índices 9 y 10)
+            for k in ("ing_acum", "ded_acum", "base_acum", "isr_tar", "isr_pay", "iva_caus", "iva_acred", "iva_pay"):
+                assert abs(res_n[m][k] - res_t[m][k]) < 0.02, (m, k, res_n[m][k], res_t[m][k])
+        # la depreciación del auto de octubre sigue corriendo en noviembre
+        assert res_n[10]["ded_m"] == round(3645.83 + 7000, 2)

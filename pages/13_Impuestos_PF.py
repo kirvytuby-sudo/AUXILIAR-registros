@@ -67,6 +67,12 @@ st.caption("🚗 Compra de vehículos: el módulo la detecta en los XML recibido
            "depreciación 25% anual desde el mes de la factura sobre el monto deducible (Art. 34 fr. VI y 36 LISR: tope $175,000 "
            "en automóviles, $250,000 eléctricos/híbridos; camiones de carga, tractocamiones y remolques sin tope). "
            "El IVA solo se acredita en la proporción del monto deducible (Art. 5 fr. I LIVA).")
+hoja_prev = st.file_uploader(
+    "📒 Hoja de trabajo del mes anterior (Excel que descargaste de este módulo) — opcional",
+    type=["xlsx"], key="ipf_prev",
+    help="Si la subes, solo cargas los XML del mes nuevo: el módulo conserva las facturas de los meses anteriores "
+         "(con lo que hayas editado en INGRESOS DETALLE y GASTOS DEDUCIBLES, y la depreciación de vehículos) y calcula "
+         "los acumulados consecutivos. Si subes XML de un mes que ya traía la hoja, ese mes se recalcula con los XML nuevos.")
 col_e, col_r = st.columns(2)
 with col_e:
     st.caption("**Emitidos** — facturas propias (ingresos)")
@@ -265,8 +271,10 @@ verificar_vigencia = st.toggle(
     help="Consulta el servicio del SAT para cada CFDI emitido. Los cancelados se marcan en rojo y NO se suman al ISR/IVA."
 )
 
-if n_emit == 0 and n_rec == 0:
-    st.warning("⚠️ Sube al menos XMLs emitidos **o** recibidos para continuar.")
+if hoja_prev:
+    st.info(f"📒 Hoja del mes anterior: **{hoja_prev.name}** — se conservan sus meses y se suman los XML nuevos.")
+if n_emit == 0 and n_rec == 0 and not hoja_prev:
+    st.warning("⚠️ Sube al menos XMLs emitidos **o** recibidos (o la hoja del mes anterior) para continuar.")
     st.stop()
 
 # ── Botón generar ─────────────────────────────────────────────────────────────
@@ -303,6 +311,7 @@ if generar:
                 excels_extra={ext_nombre: ext_paths} if ext_paths else None,
                 verificar_vigencia=verificar_vigencia,
                 log=_log,
+                hoja_anterior=hoja_prev.getvalue() if hoja_prev else None,
             )
 
             out_path = os.path.join(TMP, f'Impuestos_{rfc}_{year}.xlsx')

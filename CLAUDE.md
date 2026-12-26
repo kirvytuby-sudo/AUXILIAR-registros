@@ -39,3 +39,13 @@ Tema web "Marino con fucsia": #0F2A52 (marino), #EC4899 / #DB2777 (fucsia). Los 
 - **Launcher** → Root `App` (Tk) siempre oculto. Launcher es `self._launcher_top` (Toplevel independiente). Usa `wm_attributes("-alpha", 0.0)` para ocultarlo (evita que `withdraw()` afecte otros Toplevels en Windows). `_on_cerrar_launcher`: alpha=0 si hay workspaces; `self.destroy()` directo si no hay nada (sin confirmación). `_abrir_seleccionada` tiene try/except que atrapa errores de init y escribe traceback en `debug_launcher.txt`.
 - **Pestañas con ✕** → `_cargar_tab` añade "  ✕" al texto de cada tab. `_asegurar_x_tabs()` retroactivo (llamado en `_ribbon_select`). `_on_tab_close_click` en `<ButtonRelease-1>`: sin filtro de `element` (incompatible con clam/Windows), umbral 40px desde borde derecho del tab. Llama `_toggle_modulo(key)`.
 - **FunkyProgressBar** → `__init__` usa try/except al llamar `master.cget("bg")` para compatibilidad con padres `ttk.Frame` (que no soportan `-bg`). Fallback: intenta `cget("background")`, luego `"#CFE7F8"`.
+
+### Formato de altas de cuentas contables (orden de KIRVY — 23 dic 2026, "SIEMPRE RECORDAR"):
+Cuando KIRVY pida generar cuentas (proveedores, clientes, bancos, etc.) el Excel SIEMPRE usa el formato de `plantillas_formatos/Cuentas_A_formato.xlsx`:
+hoja `Hoja1`, columnas en este orden: Cuenta | Descripcion | Moneda | Agrupador SAT | Cuenta complementaria | Aplica DIOT | DescripcionAux | Rubro | Agrupador.
+- Cuenta como TEXTO fijo (sin fórmulas), ej. `201-01-0001-0303`; consecutivo sin repetir cuentas ya existentes (si la pedida ya existe, avisar y usar la siguiente libre).
+- Proveedores nacionales: Moneda `MXN`, Agrupador SAT `201.01`, Aplica DIOT vacío.
+- Guardar en la carpeta de Descargas.
+
+### Portal de Documentos (otra app de KIRVY):
+Carpeta `C:\2026\CLAUDE\Portal-documentos` (repo público `kirvytuby-sudo/Portal-documentos`). Trabajar igual que aquí: respaldo en `_HISTORIAL/`, `PROBAR.bat`, y publicar con `SUBIR_PORTAL.bat`. Reglas completas en su propio `CLAUDE.md`.

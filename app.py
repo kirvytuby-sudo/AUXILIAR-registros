@@ -23,6 +23,7 @@ pg = st.navigation(
             st.Page("pages/19_Ventas_del_Dia_Prepago.py",     title="Ventas del Día Prepago",      icon="🏷️"),
             st.Page("pages/20_Ventas_del_Dia_MENA_2024.py",   title="Ventas del Día MENA 2024",    icon="⛽"),
             st.Page("pages/10_Control_Despacho_vs_Ventas.py", title="Control Despacho vs Ventas",  icon="📊"),
+            st.Page("pages/6_Reconciliacion.py",              title="Reconciliación",              icon="📑"),
         ],
         "Banco": [
             st.Page("pages/11_Depositos_Bancarios.py",        title="Depósitos Bancarios",         icon="🏦"),
@@ -34,7 +35,6 @@ pg = st.navigation(
         ],
         "SAT / Contabilidad": [
             st.Page("pages/5_Conciliacion_SAT.py",            title="Conciliación SAT",            icon="🔗"),
-            st.Page("pages/6_Reconciliacion.py",              title="Reconciliación",              icon="📑"),
             st.Page("pages/12_Constancia_y_Opinion_SAT.py",   title="Constancia y Opinión SAT",    icon="🏛️"),
             st.Page("pages/21_Facturacion_CFDI.py",           title="Facturación CFDI",            icon="🧾"),
             st.Page("pages/23_Facturas_de_Tickets.py",        title="Facturas de Tickets",         icon="🎫"),

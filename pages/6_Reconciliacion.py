@@ -511,6 +511,16 @@ def _xlsx_a_csv(raw):
     return buf.getvalue().encode("latin-1", errors="replace")
 
 
+def _es_rango(raw):
+    """True si el informe abarca varios días ('dd/mm/aaaa a dd/mm/aaaa' con fechas distintas)."""
+    try:
+        t = raw[:300].decode("latin-1").splitlines()[0]
+    except Exception:
+        return False
+    m = _re.search(r"(\d\d/\d\d/\d{4})\s+a\s+(\d\d/\d\d/\d{4})", t)
+    return bool(m) and m.group(1) != m.group(2)
+
+
 def _extraer_csvs(archivos):
     resultado = {}
     for f in (archivos or []):
@@ -522,13 +532,30 @@ def _extraer_csvs(archivos):
                         if nombre.startswith("__MACOSX") or "~$" in nombre:
                             continue
                         base = nombre.rsplit("/", 1)[-1]
+                        if nombre.endswith("/"):
+                            continue
                         if nombre.lower().endswith(".csv"):
-                            resultado[base] = zf.read(nombre)
+                            # CSV de despachos / otros reportes grandes: no son informes diarios
+                            if zf.getinfo(nombre).file_size > 200_000 or "despacho" in base.lower():
+                                continue
+                            _raw = zf.read(nombre)
+                            if _es_rango(_raw):
+                                continue   # informe de varios días: no es un día
+                            resultado[base] = _raw
                         elif nombre.lower().endswith(".xlsx"):
+                            # Solo Excel pequeños que sean informes de reconciliación.
+                            # Los libros grandes (comparativas, despachos) se omiten: tumban la app.
+                            _bl = base.lower()
+                            if (zf.getinfo(nombre).file_size > 1_000_000
+                                    or "comparativa" in _bl or "despacho" in _bl):
+                                continue
                             resultado[base + ".csv"] = _xlsx_a_csv(zf.read(nombre))
             except Exception as _ze:
                 st.warning(f"No se pudo leer ZIP {f.name}: {_ze}")
         elif f.name.lower().endswith(".csv"):
+            if _es_rango(raw):
+                st.warning(f"{f.name}: abarca varios días, se omitió (usa los informes diarios).")
+                continue
             resultado[f.name] = raw
         elif f.name.lower().endswith(".xlsx"):
             try:

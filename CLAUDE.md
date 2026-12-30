@@ -49,3 +49,10 @@ hoja `Hoja1`, columnas en este orden: Cuenta | Descripcion | Moneda | Agrupador 
 
 ### Portal de Documentos (otra app de KIRVY):
 Carpeta `C:\2026\CLAUDE\Portal-documentos` (repo público `kirvytuby-sudo/Portal-documentos`). Trabajar igual que aquí: respaldo en `_HISTORIAL/`, `PROBAR.bat`, y publicar con `SUBIR_PORTAL.bat`. Reglas completas en su propio `CLAUDE.md`.
+
+### Formato de póliza para subir a Sinube (orden de KIRVY — 29 dic 2026, "guárdalo"):
+Plantilla: `plantillas_formatos/Poliza_formato.xlsx`, hoja `Hoja1`, columnas en este orden:
+Renglón | Sucursal | Cuenta | Cargo | Abono | Diario | Referencia | Ref. bancaria | Diario | Centro de costos | Proveedor.
+- Renglón consecutivo (1,2,3…), Sucursal `Sucursal01`, Cuenta como TEXTO (ej. `110-0001`), Referencia = texto descriptivo.
+- Cargo/Abono numéricos en su columna (la otra vacía). Ejemplo de la plantilla: 110-0001 cargo 2115.84 / 211-0001 abono 291.84 / 400-0004 abono 1824.00.
+- Guardar en la carpeta de Descargas.
